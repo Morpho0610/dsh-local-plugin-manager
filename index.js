@@ -24,7 +24,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, resolve } from 'node:path'
-import { checkRepo, cloneRepo, fastForward, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
+import { checkRepo, cloneRepo, fastForward, inspectRepo, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
 import { buildRows, isUnderRoot, repoDirName } from './lib/discovery.mjs'
 import { INTERVAL_CHOICES, mergePrefs, readPrefs, writePrefs } from './lib/prefs.mjs'
 
@@ -457,6 +457,9 @@ export function apply(ctx, config) {
     if (exists) {
       const existing = await readManifest(target)
       if (existing === null) throw new Error(`目标目录已存在但不是插件：${target}`)
+      const repo = await inspectRepo(target, options.gitTimeoutMs)
+      const sameRepository = repo.remoteUrl !== '' && repo.remoteUrl.replace(/\.git$/i, '') === url.replace(/\.git$/i, '')
+      if (!sameRepository) throw new Error(`目录已存在且指向其他仓库：${target}`)
       return { ...(await installDirectory(target)), note: `目录已存在，已直接安装（${name}）` }
     }
     const clone = await cloneRepo(url, target, options.cloneTimeoutMs)
@@ -702,7 +705,8 @@ export function apply(ctx, config) {
         type: 'object',
         additionalProperties: true,
         properties: {
-          action: { type: 'string', required: true, description: '实际执行的动作。' },
+          action: { type: 'string', description: '实际执行的动作；错误结果可省略。' },
+          ok: { type: 'boolean', description: '是否成功；缺省视为成功。' },
         },
       },
       render: (_args, value) => {
@@ -726,39 +730,36 @@ export function apply(ctx, config) {
     },
     async execute(args) {
       const action = typeof args?.action === 'string' ? args.action : ''
-      if (!TOOL_ACTIONS.includes(action)) return { ok: false, error: `未知动作：${action}` }
+      if (!TOOL_ACTIONS.includes(action)) return { action, ok: false, error: `未知动作：${action}` }
       if (action === 'list') {
         const { rows, roots } = await snapshot()
-        return { ok: true, value: { rows: rows.map(briefRow), roots, prefs: readPrefs(), lastCheckAt } }
+        return { action, ok: true, rows: rows.map(briefRow), roots, prefs: readPrefs(), lastCheckAt }
       }
       if (action === 'check') {
         const names = typeof args.name === 'string' && args.name !== '' ? [args.name] : null
         const rows = await runCheck(names, null)
-        return { ok: true, value: { rows: rows.map(briefRow), checkedAt: lastCheckAt } }
+        return { action, ok: true, rows: rows.map(briefRow), checkedAt: lastCheckAt }
       }
       if (action === 'update') {
         const names = typeof args.name === 'string' && args.name !== '' ? [args.name] : null
         const operation = { progress: { total: 0, done: 0, current: '' }, results: [], rows: [] }
         await runCheck(names, null)
         const results = await runUpdate(args?.all === true ? null : names, operation)
-        return { ok: true, value: { results } }
+        return { action, ok: true, results }
       }
       if (action === 'add') {
-        const result = await addFromRepo(args?.repoUrl)
-        return { ok: true, value: result }
+        return { action, ok: true, ...(await addFromRepo(args?.repoUrl)) }
       }
       if (action === 'install') {
         const target = assertManagedDir(typeof args?.dir === 'string' ? args.dir : '')
-        const result = await installDirectory(target)
-        return { ok: true, value: result }
+        return { action, ok: true, ...(await installDirectory(target)) }
       }
       if (action === 'remove') {
         const key = typeof args?.name === 'string' ? args.name : ''
-        if (key === '') return { ok: false, error: 'remove 需要 name' }
-        const result = await removeOne(key, args?.deleteDir === true)
-        return { ok: true, value: result }
+        if (key === '') return { action, ok: false, error: 'remove 需要 name' }
+        return { action, ok: true, ...(await removeOne(key, args?.deleteDir === true)) }
       }
-      return { ok: false, error: '未实现的动作' }
+      return { action, ok: false, error: '未实现的动作' }
     },
   }), 'local-plugin-manager: local_plugin_update')
 
