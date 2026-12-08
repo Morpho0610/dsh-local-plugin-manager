@@ -123,11 +123,11 @@ try {
   const previousHome = process.env.DSH_HOME
   process.env.DSH_HOME = join(root, 'dsh-home')
   check('偏好默认值', JSON.stringify(readPrefs()) === JSON.stringify(DEFAULT_PREFS), JSON.stringify(readPrefs()))
-  writePrefs({ autoUpdate: true, checkIntervalMinutes: 15 })
-  check('偏好持久化', readPrefs().autoUpdate === true && readPrefs().checkIntervalMinutes === 15)
-  check('偏好合并校验', mergePrefs({ checkIntervalMinutes: 30 }).checkIntervalMinutes === 30)
+  writePrefs({ autoUpdate: true, checkIntervalMinutes: 720 })
+  check('偏好持久化', readPrefs().autoUpdate === true && readPrefs().checkIntervalMinutes === 720)
+  check('偏好合并校验', mergePrefs({ checkIntervalMinutes: 360 }).checkIntervalMinutes === 360)
   let rejected = false
-  try { mergePrefs({ checkIntervalMinutes: 7 }) } catch { rejected = true }
+  try { mergePrefs({ checkIntervalMinutes: 60 }) } catch { rejected = true }
   check('非法周期被拒绝', rejected)
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome

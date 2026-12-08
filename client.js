@@ -29,7 +29,16 @@ window.__ModuleLoader__.load({
       .lpm-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
       .lpm-control{display:flex;align-items:center;gap:8px}
       .lpm-control-label{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-      .lpm-select{font-family:inherit;width:118px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:13px}
+      .lpm-dd{position:relative;flex:none}
+      .lpm-dd-trigger{font-family:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:118px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer}
+      .lpm-dd-trigger:disabled{opacity:.5;cursor:default}
+      .lpm-dd-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .lpm-dd-caret{flex:none;font-size:10px;line-height:1;color:var(--dsw-alias-label-secondary)}
+      .lpm-dd-menu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:132px;margin:0;padding:6px;list-style:none;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+      .lpm-dd-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:8px;font-size:13px;cursor:pointer;color:var(--dsw-alias-label-primary);white-space:nowrap}
+      .lpm-dd-item:hover{background:var(--dsw-alias-bg-layer-2)}
+      .lpm-dd-item.selected{color:var(--dsw-alias-brand-primary);font-weight:600}
+      .lpm-dd-check{font-size:12px}
       .lpm-btn{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
       .lpm-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
       .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff;font-weight:600}
@@ -210,9 +219,8 @@ window.__ModuleLoader__.load({
       },
     }
 
-    /** Label for one periodic-check choice: minutes below an hour, hours above. */
+    /** Label for one periodic-check choice, shown in hours. */
     function intervalLabel(t, minutes) {
-      if (minutes === 0) return t('intervalOff')
       return minutes % 60 === 0 ? `${minutes / 60} ${t('hourUnit')}` : `${minutes} ${t('intervalUnit')}`
     }
 
@@ -288,8 +296,8 @@ window.__ModuleLoader__.load({
       const [phase, setPhase] = React.useState('loading')
       const [error, setError] = React.useState(null)
       const [rows, setRows] = React.useState([])
-      const [prefs, setPrefs] = React.useState({ autoUpdate: false, checkIntervalMinutes: 60 })
-      const [intervals, setIntervals] = React.useState([0, 5, 15, 30, 60, 180, 360, 720, 1440])
+      const [prefs, setPrefs] = React.useState({ autoUpdate: false, checkIntervalMinutes: 360 })
+      const [intervals, setIntervals] = React.useState([360, 720, 1440])
       const [lastCheckAt, setLastCheckAt] = React.useState(null)
       const [lastAutoRun, setLastAutoRun] = React.useState(null)
       const [op, setOp] = React.useState(null)
@@ -298,6 +306,8 @@ window.__ModuleLoader__.load({
       const [repoUrl, setRepoUrl] = React.useState('')
       const [confirm, setConfirm] = React.useState(null)
       const [deleteDir, setDeleteDir] = React.useState(false)
+      const [ddOpen, setDdOpen] = React.useState(false)
+      const ddRef = React.useRef(null)
       const pollRef = React.useRef(null)
 
       const stopPolling = () => {
@@ -309,12 +319,24 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => stopPolling, [])
 
+      React.useEffect(() => {
+        if (!ddOpen) return undefined
+        const onDown = event => { if (ddRef.current !== null && !ddRef.current.contains(event.target)) setDdOpen(false) }
+        const onKey = event => { if (event.key === 'Escape') setDdOpen(false) }
+        document.addEventListener('mousedown', onDown)
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('mousedown', onDown)
+          document.removeEventListener('keydown', onKey)
+        }
+      }, [ddOpen])
+
       const load = React.useCallback(async () => {
         try {
           const value = await callRpc(ctx, 'describe')
           setRows(Array.isArray(value.rows) ? value.rows : [])
-          setPrefs(value.prefs ?? { autoUpdate: false, checkIntervalMinutes: 60 })
-          setIntervals(Array.isArray(value.intervals) ? value.intervals : [0, 5, 15, 30, 60, 180, 360, 720, 1440])
+          setPrefs(value.prefs ?? { autoUpdate: false, checkIntervalMinutes: 360 })
+          setIntervals(Array.isArray(value.intervals) ? value.intervals : [360, 720, 1440])
           setLastCheckAt(value.lastCheckAt ?? null)
           setLastAutoRun(value.lastAutoRun ?? null)
           setPhase('ready')
@@ -419,13 +441,31 @@ window.__ModuleLoader__.load({
               })),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('interval')),
-              h('select', {
-                className: 'lpm-select',
-                value: String(prefs.checkIntervalMinutes),
-                disabled,
-                onChange: event => void savePrefs({ checkIntervalMinutes: Number(event.target.value) }),
-              }, intervals.map(minutes => h('option', { key: minutes, value: String(minutes) },
-                intervalLabel(t, minutes))))),
+              h('div', { className: 'lpm-dd', ref: ddRef },
+                h('button', {
+                  type: 'button',
+                  className: 'lpm-dd-trigger',
+                  disabled,
+                  'aria-haspopup': 'listbox',
+                  'aria-expanded': ddOpen,
+                  onClick: () => setDdOpen(open => !open),
+                },
+                  h('span', { className: 'lpm-dd-value' }, intervalLabel(t, prefs.checkIntervalMinutes)),
+                  h('span', { className: 'lpm-dd-caret' }, '▾')),
+                ddOpen
+                  ? h('ul', { className: 'lpm-dd-menu', role: 'listbox' }, intervals.map(minutes => h('li', {
+                    key: minutes,
+                    role: 'option',
+                    'aria-selected': minutes === prefs.checkIntervalMinutes,
+                    className: `lpm-dd-item${minutes === prefs.checkIntervalMinutes ? ' selected' : ''}`,
+                    onClick: () => {
+                      setDdOpen(false)
+                      void savePrefs({ checkIntervalMinutes: minutes })
+                    },
+                  },
+                    h('span', null, intervalLabel(t, minutes)),
+                    minutes === prefs.checkIntervalMinutes ? h('span', { className: 'lpm-dd-check' }, '✓') : null)))
+                  : null)),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, `${t('lastCheck')}：${formatTime(t, lastCheckAt)}`)),
             lastAutoRun === null ? null : h('div', { className: 'lpm-control' },
