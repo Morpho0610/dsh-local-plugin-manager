@@ -547,6 +547,8 @@ export function apply(ctx, config) {
         const names = Array.isArray(body.names) ? body.names.map(String).slice(0, 200) : null
         const all = body.all === true ? null : names
         const opId = startOperation('update', async operation => {
+          // A batch click always re-checks first, so it is never a silent no-op on a stale cache.
+          if (all === null) await runCheck(null, operation)
           await runUpdate(all, operation)
         })
         return { ok: true, value: { opId } }

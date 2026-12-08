@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 1
+    const BUILD = 2
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -99,6 +99,9 @@ window.__ModuleLoader__.load({
         retry: '重试',
         checkNow: '立即检查',
         updateAll: '全部更新',
+        updateTo: '更新到 v{version}',
+        noUpdates: '没有可更新项，所有插件都是最新',
+        summary: '共 {total} 个本地插件 · 可更新 {updatable} 个',
         rescan: '重新扫描',
         addTitle: '添加插件',
         addPlaceholder: 'GitHub 地址，例如 https://github.com/Morpho0610/xxx',
@@ -166,6 +169,9 @@ window.__ModuleLoader__.load({
         retry: 'Retry',
         checkNow: 'Check now',
         updateAll: 'Update all',
+        updateTo: 'Update to v{version}',
+        noUpdates: 'Nothing to update; every plugin is current',
+        summary: '{total} local plugins · {updatable} updatable',
         rescan: 'Rescan',
         addTitle: 'Add a plugin',
         addPlaceholder: 'GitHub URL, e.g. https://github.com/Morpho0610/xxx',
@@ -379,6 +385,8 @@ window.__ModuleLoader__.load({
               stopPolling()
               if (value.state === 'failed') {
                 setNotice({ kind: 'error', text: t('failedOp').replace('{kind}', kindLabel(value.kind)).replace('{error}', value.error ?? '') })
+              } else if (value.kind === 'update' && Array.isArray(value.results) && value.results.length === 0) {
+                setNotice({ kind: 'ok', text: t('noUpdates') })
               } else {
                 setNotice({ kind: 'ok', text: t('done').replace('{kind}', kindLabel(value.kind)) })
               }
@@ -442,7 +450,7 @@ window.__ModuleLoader__.load({
               h('p', { className: 'lpm-hint' }, t('intro'))),
             h('div', { className: 'lpm-row-actions' },
               h('button', { className: 'lpm-btn', disabled, onClick: () => void start('startCheck', {}) }, t('checkNow')),
-              h('button', { className: 'lpm-btn primary', disabled: disabled || updateCount === 0, onClick: () => void start('startUpdate', { all: true }) }, `${t('updateAll')}${updateCount > 0 ? ` (${updateCount})` : ''}`))),
+              h('button', { className: 'lpm-btn primary', disabled, title: updateCount === 0 ? t('noUpdates') : '', onClick: () => void start('startUpdate', { all: true }) }, `${t('updateAll')}${updateCount > 0 ? ` (${updateCount})` : ''}`))),
           h('div', { className: 'lpm-controls' },
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('autoUpdate')),
@@ -485,6 +493,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'lpm-control-label' },
                 `${t('autoRun')}：${formatTime(t, lastAutoRun.at)} · ${t('updatedCount').replace('{n}', String(lastAutoRun.updated ?? 0))}`))),
           h('p', { className: 'lpm-hint' }, t('autoUpdateHint')),
+          h('p', { className: 'lpm-hint' }, t('summary').replace('{total}', String(rows.filter(row => row.installed && row.exists).length)).replace('{updatable}', String(updateCount))),
 
           running ? h('div', { className: 'lpm-progress' },
             h('div', null, t('running').replace('{kind}', kindLabel(op.kind)).replace('{done}', String(progress.done)).replace('{total}', String(progress.total)).replace('{current}', progress.current ?? '')),
@@ -522,7 +531,7 @@ window.__ModuleLoader__.load({
                           isOpen ? t('hideCommits') : `${t('showCommits')} (${row.behind})`)
                         : null,
                       canUpdate
-                        ? h('button', { className: 'lpm-btn small primary', disabled, onClick: () => void start('startUpdate', { names: [key] }) }, t('update'))
+                        ? h('button', { className: 'lpm-btn small primary', disabled, onClick: () => void start('startUpdate', { names: [key] }) }, row.remoteVersion !== undefined && row.remoteVersion !== '' ? t('updateTo').replace('{version}', row.remoteVersion) : t('update'))
                         : null,
                       canInstall
                         ? h('button', { className: 'lpm-btn small', disabled, onClick: () => void start('startInstall', { dir: row.dir }) }, t('install'))
