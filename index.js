@@ -5,8 +5,8 @@
  *  - discovery of `link:` / `file:` plugins from the profile plus the configured
  *    scan roots (`lib/discovery.mjs`),
  *  - per-repository update checks and fast-forward updates (`lib/git.mjs`),
- *  - install from a GitHub URL or from an existing directory, removal from the
- *    profile with an optional directory delete,
+ *  - install from an existing scanned directory, removal from the profile
+ *    with an optional directory delete,
  *  - bundle reload through `ctx.pluginManager`, so an updated plugin starts
  *    without a DSH restart,
  *  - a periodic timer that checks (and, when the switch is on, applies updates),
@@ -14,8 +14,8 @@
  *    code paths.
  *
  * The browser reaches this module only through one authenticated RPC route on
- * the `/api` carrier; it may name a package, a GitHub URL, or a directory that
- * discovery already found, never an arbitrary filesystem path.
+ * the `/api` carrier; it may name a package or a directory that discovery
+ * already found, never an arbitrary filesystem path.
  * @module @local/dsh-local-plugin-manager
  */
 import z from '@deepseek-ai/schemastery'
@@ -24,7 +24,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, resolve } from 'node:path'
-import { checkRepo, cloneRepo, fastForward, inspectRepo, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
+import { checkRepo, fastForward, inspectRepo, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
 import { buildRows, isUnderRoot, repoDirName } from './lib/discovery.mjs'
 import { INTERVAL_CHOICES, mergePrefs, readPrefs, writePrefs } from './lib/prefs.mjs'
 
@@ -45,10 +45,6 @@ const OPERATION_KEEP = 20
 /** Operations dropped after this age. */
 const OPERATION_TTL_MS = 10 * 60 * 1000
 
-/** Host accepts only GitHub repositories; other hosts are refused rather than guessed at. */
-const GITHUB_HTTPS = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(?:\.git)?$/
-const GITHUB_SSH = /^git@github\.com:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(?:\.git)?$/
-
 /** Services this plugin reads through the context proxy. */
 export const inject = ['connection', 'tools']
 
@@ -58,8 +54,6 @@ export const Config = z.object({
     .description('扫描本地插件的目录（同时是安装与删除的白名单）'),
   gitTimeoutMs: z.number().step(1).min(1000).default(30000)
     .description('单条 git 命令的超时（毫秒）'),
-  cloneTimeoutMs: z.number().step(1).min(1000).default(120000)
-    .description('git clone 的超时（毫秒）'),
   installTimeoutMs: z.number().step(1).min(1000).default(180000)
     .description('pnpm install 的超时（毫秒）'),
   checkConcurrency: z.number().step(1).min(1).max(8).default(3)
@@ -117,7 +111,6 @@ export function apply(ctx, config) {
   const options = {
     directories: Array.isArray(config?.directories) ? config.directories : ['/opt/dsh-plugins'],
     gitTimeoutMs: config?.gitTimeoutMs ?? 30000,
-    cloneTimeoutMs: config?.cloneTimeoutMs ?? 120000,
     installTimeoutMs: config?.installTimeoutMs ?? 180000,
     checkConcurrency: config?.checkConcurrency ?? 3,
     runPnpmInstall: config?.runPnpmInstall !== false,
@@ -402,17 +395,6 @@ export function apply(ctx, config) {
 
   /* --------------------------------------------------------------- lifecycle ---- */
 
-  /** Validate a GitHub URL the manager is willing to clone. */
-  function normalizeRepoUrl(raw) {
-    const url = typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : ''
-    if (url === '') throw new Error('请填写仓库地址')
-    if (!GITHUB_HTTPS.test(url) && !GITHUB_SSH.test(url)) {
-      throw new Error('只接受 github.com 的仓库地址（HTTPS 或 git@ 形式）')
-    }
-    if (/\/\/[^/]*@/i.test(url)) throw new Error('仓库地址不能携带用户名或令牌')
-    return url
-  }
-
   /** Refuse a directory outside the configured roots. */
   function assertManagedDir(dir) {
     if (!isAbsolute(dir) || !isUnderRoot(dir, options.directories)) {
@@ -440,36 +422,6 @@ export function apply(ctx, config) {
       application,
       note: application === 'applied' ? '已安装并启用' : `安装结果：${application}；客户端代码请刷新页面后生效`,
     }
-  }
-
-  /** Clone and install a GitHub repository. */
-  async function addFromRepo(rawUrl) {
-    const url = normalizeRepoUrl(rawUrl)
-    const name = repoDirName(url)
-    if (name === null) throw new Error('无法从地址解析仓库名')
-    const root = options.directories[0]
-    if (typeof root !== 'string' || !isAbsolute(root)) throw new Error('未配置可用的安装目录')
-    const target = join(root, name)
-    let exists = false
-    try {
-      exists = (await stat(target)).isDirectory()
-    } catch {}
-    if (exists) {
-      const existing = await readManifest(target)
-      if (existing === null) throw new Error(`目标目录已存在但不是插件：${target}`)
-      const repo = await inspectRepo(target, options.gitTimeoutMs)
-      const sameRepository = repo.remoteUrl !== '' && repo.remoteUrl.replace(/\.git$/i, '') === url.replace(/\.git$/i, '')
-      if (!sameRepository) throw new Error(`目录已存在且指向其他仓库：${target}`)
-      return { ...(await installDirectory(target)), note: `目录已存在，已直接安装（${name}）` }
-    }
-    const clone = await cloneRepo(url, target, options.cloneTimeoutMs)
-    if (!clone.ok) throw new Error(`克隆失败：${clone.error}`)
-    const manifest = await readManifest(target)
-    if (manifest === null || !manifest.isBundle) {
-      await rm(target, { recursive: true, force: true })
-      throw new Error('仓库不是 DSH bundle（缺少 dsh.bundle.patch），已清理克隆目录')
-    }
-    return installDirectory(target)
   }
 
   /** Remove one plugin from the profile, optionally deleting its directory. */
@@ -550,18 +502,6 @@ export function apply(ctx, config) {
           // A batch click always re-checks first, so it is never a silent no-op on a stale cache.
           if (all === null) await runCheck(null, operation)
           await runUpdate(all, operation)
-        })
-        return { ok: true, value: { opId } }
-      }
-      case 'startAdd': {
-        const repoUrl = typeof body.repoUrl === 'string' ? body.repoUrl : ''
-        const opId = startOperation('add', async operation => {
-          operation.progress.total = 1
-          operation.progress.current = repoUrl
-          const result = await addFromRepo(repoUrl)
-          operation.results = [result]
-          operation.progress.done = 1
-          operation.rows = await currentRows()
         })
         return { ok: true, value: { opId } }
       }
@@ -688,16 +628,15 @@ export function apply(ctx, config) {
 
   /* ---------------------------------------------------------------- tool ---- */
 
-  const TOOL_ACTIONS = ['list', 'check', 'update', 'add', 'install', 'remove']
+  const TOOL_ACTIONS = ['list', 'check', 'update', 'install', 'remove']
 
   ctx.tools?.register(defineTool({
     name: 'local_plugin_update',
-    description: '管理 /opt 下的本地 DSH 插件：列出、检查更新、更新（git 快进并重载）、从 GitHub 地址安装、安装已有目录、从 profile 移除（可选删除目录）。',
+    description: '管理 /opt 下的本地 DSH 插件：列出、检查更新、更新（git 快进并重载）、安装扫描到的已有目录、从 profile 移除（可选删除目录）。',
     timeoutMs: 180000,
     parameters: {
       action: { type: 'string', required: true, description: `动作：${TOOL_ACTIONS.join(' / ')}` },
       name: { type: 'string', description: '插件包名或目录名；update 时省略并置 all=true 表示全部可更新项' },
-      repoUrl: { type: 'string', description: 'add 用：GitHub 仓库地址（https 或 git@ 形式）' },
       dir: { type: 'string', description: 'install 用：已扫描到的插件目录绝对路径' },
       all: { type: 'boolean', description: 'update 用：更新全部可更新项' },
       deleteDir: { type: 'boolean', description: 'remove 用：同时删除本地目录（不可恢复）' },
@@ -748,9 +687,6 @@ export function apply(ctx, config) {
         await runCheck(names, null)
         const results = await runUpdate(args?.all === true ? null : names, operation)
         return { action, ok: true, results }
-      }
-      if (action === 'add') {
-        return { action, ok: true, ...(await addFromRepo(args?.repoUrl)) }
       }
       if (action === 'install') {
         const target = assertManagedDir(typeof args?.dir === 'string' ? args.dir : '')

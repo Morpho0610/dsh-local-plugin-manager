@@ -71,7 +71,6 @@ window.__ModuleLoader__.load({
       .lpm-notice.ok{color:var(--dsw-alias-state-success-primary);border-color:var(--dsw-alias-state-success-primary)}
       .lpm-notice.error{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
       .lpm-results{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:12px}
-      .lpm-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
       .lpm-input{font-family:inherit;flex:1 1 320px;min-width:0;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 10px;font-size:13px;outline:none}
       .lpm-input:focus{border-color:var(--dsw-alias-brand-primary)}
       .lpm-link{color:var(--dsw-alias-brand-primary);text-decoration:none;font-size:11px}
@@ -89,7 +88,7 @@ window.__ModuleLoader__.load({
     const DICT = {
       zh: {
         title: '本地插件管理器',
-        intro: '管理 /opt 下的本地插件：检查 Git 远端、一键更新并重载，或新增与移除插件。',
+        intro: '管理 /opt 下的本地插件：检查 Git 远端、一键更新并重载。',
         autoUpdate: '自动更新',
         autoUpdateHint: '开启后按周期检查并自动应用可更新项（仅快进，跳过本地改动与分叉）',
         interval: '检查周期',
@@ -103,10 +102,6 @@ window.__ModuleLoader__.load({
         noUpdates: '没有可更新项，所有插件都是最新',
         summary: '共 {total} 个本地插件 · 可更新 {updatable} 个',
         rescan: '重新扫描',
-        addTitle: '添加插件',
-        addPlaceholder: 'GitHub 地址，例如 https://github.com/Morpho0610/xxx',
-        addButton: '克隆并安装',
-        addHint: '首次安装才需要地址；已有插件只需点更新。',
         lastCheck: '上次检查',
         never: '从未',
         autoRun: '上次自动运行',
@@ -159,7 +154,7 @@ window.__ModuleLoader__.load({
       },
       en: {
         title: 'Local plugin manager',
-        intro: 'Manage the local plugins under /opt: check their Git remotes, update and reload in one click, or add and remove plugins.',
+        intro: 'Manage the local plugins under /opt: check their Git remotes, update and reload in one click.',
         autoUpdate: 'Auto update',
         autoUpdateHint: 'When on, the periodic check also applies available updates (fast-forward only; dirty or diverged repos are skipped).',
         interval: 'Check interval',
@@ -173,10 +168,6 @@ window.__ModuleLoader__.load({
         noUpdates: 'Nothing to update; every plugin is current',
         summary: '{total} local plugins · {updatable} updatable',
         rescan: 'Rescan',
-        addTitle: 'Add a plugin',
-        addPlaceholder: 'GitHub URL, e.g. https://github.com/Morpho0610/xxx',
-        addButton: 'Clone and install',
-        addHint: 'The URL is needed only for a first install; existing plugins just need an update.',
         lastCheck: 'Last check',
         never: 'never',
         autoRun: 'Last automatic run',
@@ -314,7 +305,6 @@ window.__ModuleLoader__.load({
       const [op, setOp] = React.useState(null)
       const [notice, setNotice] = React.useState(null)
       const [expanded, setExpanded] = React.useState({})
-      const [repoUrl, setRepoUrl] = React.useState('')
       const [confirm, setConfirm] = React.useState(null)
       const [deleteDir, setDeleteDir] = React.useState(false)
       const [ddOpen, setDdOpen] = React.useState(false)
@@ -548,25 +538,6 @@ window.__ModuleLoader__.load({
                     : null)
               })),
 
-          h('div', { className: 'lpm-add' },
-            h('input', {
-              className: 'lpm-input',
-              value: repoUrl,
-              placeholder: t('addPlaceholder'),
-              disabled,
-              onChange: event => setRepoUrl(event.target.value),
-            }),
-            h('button', {
-              className: 'lpm-btn primary',
-              disabled: disabled || repoUrl.trim() === '',
-              onClick: () => {
-                const url = repoUrl.trim()
-                if (url === '') return
-                setRepoUrl('')
-                void start('startAdd', { repoUrl: url })
-              },
-            }, t('addButton')),
-            h('span', { className: 'lpm-hint' }, t('addHint'))),
           h('div', { className: 'lpm-footer' }, h('span', null, `${t('builtAt')} #${BUILD}`))),
 
         confirm === null ? null : h('div', { className: 'lpm-overlay', onClick: () => setConfirm(null) },

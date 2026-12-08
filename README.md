@@ -1,6 +1,6 @@
 # 本地插件管理器
 
-管理当前 profile 中以 `link:` / `file:` 安装的本地 DSH 插件：检查 Git 远端、一键快进更新并重载、按周期自动检查（可选自动更新），以及从 GitHub 地址新增、安装已有目录；卸载仍走 DSH 插件管理，面板只为「路径缺失」提供清理。全程不需要每次粘贴仓库地址。
+管理当前 profile 中以 `link:` / `file:` 安装的本地 DSH 插件：检查 Git 远端、一键快进更新并重载、按周期自动检查（可选自动更新），以及安装扫描到的已有目录；卸载仍走 DSH 插件管理，面板只为「路径缺失」提供清理。全程不需要每次粘贴仓库地址。
 
 ## 安装
 
@@ -22,7 +22,6 @@ dsh plugin install /opt/dsh-plugins/dsh-local-plugin-manager
 | 全部更新 | 串行更新所有「有更新」的行 |
 | 自动更新 | 开关；开启后周期检查发现可更新项自动应用（仅快进、跳过本地改动与分叉） |
 | 检查周期 | 6 / 12 / 24 小时（默认 6 小时） |
-| 添加插件 | 粘贴 GitHub 地址 → 克隆到 `/opt/dsh-plugins/<repo>` → 校验 bundle → 安装启用 |
 | 安装 | 对「目录已存在但未安装」的行直接安装 |
 | 清理条目 | 仅对「路径缺失」的行出现：把失效依赖从 profile 摘掉 |
 
@@ -45,7 +44,6 @@ action=remove name=dsh-xxx
 |---|---|---|
 | `directories` | `['/opt/dsh-plugins']` | 扫描目录，同时是安装/删除白名单 |
 | `gitTimeoutMs` | `30000` | 单条 git 命令超时（毫秒） |
-| `cloneTimeoutMs` | `120000` | 克隆超时（毫秒） |
 | `installTimeoutMs` | `180000` | `pnpm install` 超时（毫秒） |
 | `checkConcurrency` | `3` | 检查并发仓库数 |
 | `runPnpmInstall` | `true` | 依赖/锁文件变化时在插件目录执行 `pnpm install` |
