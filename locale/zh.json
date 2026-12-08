@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "本地插件管理器",
+    "description": "管理 /opt 下的本地插件：自动发现 link 安装的插件，对比本地与 Git 远端的版本与提交，一键快进更新并重载；可按周期自动检查、按开关自动更新；也能从 GitHub 地址克隆安装、安装已有目录、从 profile 移除或连目录删除。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

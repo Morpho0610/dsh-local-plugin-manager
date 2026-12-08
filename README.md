@@ -1,0 +1,77 @@
+# 本地插件管理器
+
+管理当前 profile 中以 `link:` / `file:` 安装的本地 DSH 插件：检查 Git 远端、一键快进更新并重载、按周期自动检查（可选自动更新），以及从 GitHub 地址新增、安装已有目录、从 profile 移除或连目录删除。全程不需要每次粘贴仓库地址。
+
+## 安装
+
+```sh
+# 以本地目录链接安装（开发目录即安装目录）
+dsh plugin install /opt/dsh-plugins/dsh-local-plugin-manager
+```
+
+或在 DSH 的插件管理里对该绝对路径执行 `install_bundle`。
+
+安装后在 **设置 → 本地插件管理器** 打开面板。
+
+## 使用
+
+| 操作 | 说明 |
+|---|---|
+| 立即检查 | 对所有已安装的本地插件执行 `git fetch`，刷新版本与可更新状态 |
+| 更新 | 对单行执行快进更新并重载该 bundle |
+| 全部更新 | 串行更新所有「有更新」的行 |
+| 自动更新 | 开关；开启后周期检查发现可更新项自动应用（仅快进、跳过本地改动与分叉） |
+| 检查周期 | 5/15/30/60/180/360 分钟或关闭 |
+| 添加插件 | 粘贴 GitHub 地址 → 克隆到 `/opt/dsh-plugins/<repo>` → 校验 bundle → 安装启用 |
+| 安装 | 对「目录已存在但未安装」的行直接安装 |
+| 移除 | 从 profile 移除；可勾选同时删除目录（有未提交改动时拒绝） |
+
+对话里也可以让 agent 调用工具 `local_plugin_update`：
+
+```
+action=list
+action=check
+action=update name=@local/dsh-siyuan-mcp
+action=update all=true
+action=add repoUrl=https://github.com/Morpho0610/dsh-xxx
+action=remove name=dsh-xxx
+```
+
+## 配置
+
+行配置（`cordis.patch.yml`，可被 profile 覆盖）：
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `directories` | `['/opt/dsh-plugins']` | 扫描目录，同时是安装/删除白名单 |
+| `gitTimeoutMs` | `20000` | 单条 git 命令超时（毫秒） |
+| `cloneTimeoutMs` | `120000` | 克隆超时（毫秒） |
+| `installTimeoutMs` | `180000` | `pnpm install` 超时（毫秒） |
+| `checkConcurrency` | `3` | 检查并发仓库数 |
+| `runPnpmInstall` | `true` | 依赖/锁文件变化时在插件目录执行 `pnpm install` |
+| `autoRollback` | `true` | 依赖安装失败时回滚到更新前提交 |
+
+面板偏好存于 `<DSH_HOME>/integrations/dsh-local-plugin-manager/settings.json`：
+
+```json
+{ "autoUpdate": false, "checkIntervalMinutes": 60 }
+```
+
+## 自测
+
+```sh
+node scripts/self-test.mjs
+```
+
+在 `/tmp` 建裸远端与工作副本，覆盖检查、快进、脏工作树、领先、分叉、发现与偏好校验，不会接触真实 profile 或插件目录。
+
+## 限制
+
+- 只接受 `github.com` 仓库地址；私有仓库依赖本机 Git 凭据。
+- 只做快进更新，不做 merge / rebase / 强制覆盖。
+- 只支持包根目录插件，不支持 monorepo 子路径、Git 子模块。
+- 浏览器端代码更新后需刷新页面；删除目录不可恢复。
+
+## 许可
+
+MIT

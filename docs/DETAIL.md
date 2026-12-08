@@ -1,0 +1,25 @@
+# Local plugin manager
+
+Manages the local DSH plugins installed into the current profile through `link:` / `file:` dependencies. It folds the manual loop — paste a GitHub URL, `git pull`, disable/enable to reload — into one settings page.
+
+## What it does
+
+- **Discovery**: reads the profile `package.json` for local dependencies and scans the configured roots (default `/opt/dsh-plugins`), so a directory that exists but is not installed is listed and can be installed in one click.
+- **Update check**: runs `git fetch` per surviving repository, compares local and remote commits, and reports local version, remote version and pending commits. States: up to date, update available, local commits ahead, diverged, local changes, no remote, not a Git repository, path missing, check failed.
+- **Update**: only for `update-available` rows with a clean working tree, via `git merge --ff-only`. When `package.json` or the lockfile changed and the directory keeps its own `node_modules` / `pnpm-lock.yaml`, it runs `pnpm install` there (rolling back to the previous commit on failure), then disables and re-enables the bundle through the plugin manager so no DSH restart is needed. Updating itself answers the browser first, then reloads after a short delay and asks for a page refresh.
+- **Add**: paste a GitHub URL once → clone into the first scan root (`/opt/dsh-plugins/<repo>` by default) → verify it declares `dsh.bundle.patch` → install and enable. An existing directory of the same repository is installed directly; a repository that is not a bundle is refused and the clone is removed.
+- **Remove**: removes from the profile and disables (the directory is kept by default, so it can be reinstalled later). The directory is deleted only when "also delete the local directory" is checked, and the manager refuses directories with uncommitted changes and refuses to remove itself.
+- **Periodic check and auto update**: intervals of 5/15/30/60/180/360 minutes or off. With auto update on, each due check applies the available updates. It only touches clean, fast-forwardable repositories; dirty, diverged, ahead and non-Git rows are skipped.
+- **Agent tool**: `local_plugin_update` exposes `list` / `check` / `update` / `add` / `install` / `remove`.
+
+## Entry point
+
+Settings → Local plugin manager.
+
+## Limitations
+
+- GitHub repositories only; private repositories rely on the machine's Git credentials, which the manager does not manage.
+- Fast-forward updates only; no merge, rebase or forced overwrite.
+- Package-root plugins only; no monorepo subpaths or Git submodules.
+- Client-side code changes need a page refresh; Host-side changes are reloaded.
+- Deleting a directory is irreversible and limited to direct children of a scan root.

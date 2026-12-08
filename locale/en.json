@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Local plugin manager",
+    "description": "Manages the local plugins under /opt: discovers link-installed plugins, compares local and Git-remote versions and commits, fast-forwards and reloads in one click, checks periodically with an auto-update switch, and can clone-install from a GitHub URL, install an existing directory, or remove a plugin from the profile with or without its directory.",
+    "detail": "docs/DETAIL.md"
+  }
+}

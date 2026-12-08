@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Local plugin manager">
+  <defs>
+    <linearGradient id="lpm-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f2b3a"/>
+      <stop offset="1" stop-color="#0f1720"/>
+    </linearGradient>
+    <linearGradient id="lpm-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5cc8ff"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="96" height="96" rx="22" fill="url(#lpm-bg)"/>
+  <g fill="none" stroke="url(#lpm-ring)" stroke-width="6" stroke-linecap="round">
+    <path d="M30 40a21 21 0 0 1 36-4"/>
+    <path d="M66 56a21 21 0 0 1-36 4"/>
+  </g>
+  <path d="M62 26l10 4-2 11z" fill="#5cc8ff"/>
+  <path d="M34 70l-10-4 2-11z" fill="#3b82f6"/>
+  <g stroke="#dbeafe" stroke-width="5" stroke-linecap="round">
+    <path d="M48 34v10"/>
+    <path d="M48 52v10"/>
+    <path d="M34 48h10"/>
+    <path d="M52 48h10"/>
+  </g>
+  <circle cx="48" cy="48" r="7" fill="#f8fafc"/>
+</svg>
