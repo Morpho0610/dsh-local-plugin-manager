@@ -9,7 +9,7 @@
 - **更新**：仅对「有更新」且工作树干净的行执行 `git merge --ff-only`；如果 `package.json` 或锁文件变化且该目录有自己的 `node_modules` / `pnpm-lock.yaml`，会在该目录执行 `pnpm install`（失败则回滚到更新前提交）；随后通过插件管理层停用并重新启用该 bundle，无需重启 DSH。管理器更新自身时先返回结果，再延迟重载自己并提示刷新页面。
 - **新增**：粘贴一次 GitHub 地址 → 克隆到扫描目录的首个根（默认 `/opt/dsh-plugins/<repo>`）→ 校验其声明了 `dsh.bundle.patch` → 安装并启用。目标目录已存在同仓库时直接安装；不是 bundle 的仓库会被拒绝并清理克隆目录。
 - **移除**：从 profile 移除并停用（目录默认保留，可随时重新安装）；勾选「同时删除本地目录」才会删除，且拒绝删除有未提交改动的目录、拒绝删除管理器自身。
-- **周期检查与自动更新**：检查周期 5/15/30/60/180/360 分钟或关闭；「自动更新」开启时，每次周期检查发现可更新项就自动应用。自动更新只处理可快进的干净仓库，`dirty` / `diverged` / `ahead` / 非 Git 一律跳过。
+- **周期检查与自动更新**：检查周期 5/15/30/60 分钟或 3/6/12/24 小时，也可关闭；「自动更新」开启时，每次周期检查发现可更新项就自动应用。自动更新只处理可快进的干净仓库，`dirty` / `diverged` / `ahead` / 非 Git 一律跳过。
 - **智能体工具**：`local_plugin_update` 提供 `list` / `check` / `update` / `add` / `install` / `remove`，可在对话里直接让 agent 操作。
 
 ## 入口
@@ -29,7 +29,7 @@
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `directories` | `['/opt/dsh-plugins']` | 扫描目录，同时作为安装/删除白名单 |
-| `gitTimeoutMs` | `20000` | 单条 git 命令超时 |
+| `gitTimeoutMs` | `30000` | 单条 git 命令超时 |
 | `cloneTimeoutMs` | `120000` | 克隆超时 |
 | `installTimeoutMs` | `180000` | pnpm install 超时 |
 | `checkConcurrency` | `3` | 检查并发 |

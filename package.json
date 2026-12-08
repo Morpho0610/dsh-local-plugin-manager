@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-local-plugin-manager",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Local plugin manager: list the linked plugins under /opt, check their Git remotes, update and reload in one click, and add or remove them without pasting a repository URL every time.",

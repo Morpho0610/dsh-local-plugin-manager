@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
       .lpm-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
       .lpm-control{display:flex;align-items:center;gap:8px}
       .lpm-control-label{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-      .lpm-select{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:13px}
+      .lpm-select{font-family:inherit;width:118px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:13px}
       .lpm-btn{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
       .lpm-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
       .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff;font-weight:600}
@@ -86,6 +86,8 @@ window.__ModuleLoader__.load({
         interval: '检查周期',
         intervalOff: '关闭定时检查',
         intervalUnit: '分钟',
+        hourUnit: '小时',
+        retry: '重试',
         checkNow: '立即检查',
         updateAll: '全部更新',
         rescan: '重新扫描',
@@ -97,7 +99,7 @@ window.__ModuleLoader__.load({
         never: '从未',
         autoRun: '上次自动运行',
         updatedCount: '更新 {n} 个',
-        noRows: '没有发现本地插件。把 plugin 目录放到扫描目录后点「重新扫描」。',
+        noRows: '没有发现本地插件。把插件目录放到扫描目录后点「立即检查」。',
         loading: '加载中…',
         loadFailed: '加载失败',
         update: '更新',
@@ -149,6 +151,8 @@ window.__ModuleLoader__.load({
         interval: 'Check interval',
         intervalOff: 'Disable periodic checks',
         intervalUnit: 'min',
+        hourUnit: 'h',
+        retry: 'Retry',
         checkNow: 'Check now',
         updateAll: 'Update all',
         rescan: 'Rescan',
@@ -160,7 +164,7 @@ window.__ModuleLoader__.load({
         never: 'never',
         autoRun: 'Last automatic run',
         updatedCount: '{n} updated',
-        noRows: 'No local plugins found. Put a plugin directory under a scan root and press Rescan.',
+        noRows: 'No local plugins found. Put a plugin directory under a scan root and press Check now.',
         loading: 'Loading…',
         loadFailed: 'Failed to load',
         update: 'Update',
@@ -204,6 +208,12 @@ window.__ModuleLoader__.load({
         noGitHint: 'This directory has no Git repository, so it cannot be updated automatically; remove it or maintain it by hand.',
         missingHint: 'The directory the dependency points at is gone; clean up the entry.',
       },
+    }
+
+    /** Label for one periodic-check choice: minutes below an hour, hours above. */
+    function intervalLabel(t, minutes) {
+      if (minutes === 0) return t('intervalOff')
+      return minutes % 60 === 0 ? `${minutes / 60} ${t('hourUnit')}` : `${minutes} ${t('intervalUnit')}`
     }
 
     /** Badge text and tone for one row status. */
@@ -279,7 +289,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState(null)
       const [rows, setRows] = React.useState([])
       const [prefs, setPrefs] = React.useState({ autoUpdate: false, checkIntervalMinutes: 60 })
-      const [intervals, setIntervals] = React.useState([0, 5, 15, 30, 60, 180, 360])
+      const [intervals, setIntervals] = React.useState([0, 5, 15, 30, 60, 180, 360, 720, 1440])
       const [lastCheckAt, setLastCheckAt] = React.useState(null)
       const [lastAutoRun, setLastAutoRun] = React.useState(null)
       const [op, setOp] = React.useState(null)
@@ -304,7 +314,7 @@ window.__ModuleLoader__.load({
           const value = await callRpc(ctx, 'describe')
           setRows(Array.isArray(value.rows) ? value.rows : [])
           setPrefs(value.prefs ?? { autoUpdate: false, checkIntervalMinutes: 60 })
-          setIntervals(Array.isArray(value.intervals) ? value.intervals : [0, 5, 15, 30, 60, 180, 360])
+          setIntervals(Array.isArray(value.intervals) ? value.intervals : [0, 5, 15, 30, 60, 180, 360, 720, 1440])
           setLastCheckAt(value.lastCheckAt ?? null)
           setLastAutoRun(value.lastAutoRun ?? null)
           setPhase('ready')
@@ -382,7 +392,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'lpm-card' },
             h('div', { className: 'lpm-title' }, t('title')),
             h('div', { className: 'lpm-notice error' }, `${t('loadFailed')}：${error}`),
-            h('div', { className: 'lpm-controls' }, h('button', { className: 'lpm-btn', onClick: () => void load() }, t('rescan')))))
+            h('div', { className: 'lpm-controls' }, h('button', { className: 'lpm-btn', onClick: () => void load() }, t('retry')))))
       }
 
       const progress = op?.progress ?? { total: 0, done: 0, current: '' }
@@ -397,8 +407,7 @@ window.__ModuleLoader__.load({
               h('p', { className: 'lpm-hint' }, t('intro'))),
             h('div', { className: 'lpm-row-actions' },
               h('button', { className: 'lpm-btn', disabled, onClick: () => void start('startCheck', {}) }, t('checkNow')),
-              h('button', { className: 'lpm-btn primary', disabled: disabled || updateCount === 0, onClick: () => void start('startUpdate', { all: true }) }, `${t('updateAll')}${updateCount > 0 ? ` (${updateCount})` : ''}`),
-              h('button', { className: 'lpm-btn', disabled, onClick: () => void load() }, t('rescan')))),
+              h('button', { className: 'lpm-btn primary', disabled: disabled || updateCount === 0, onClick: () => void start('startUpdate', { all: true }) }, `${t('updateAll')}${updateCount > 0 ? ` (${updateCount})` : ''}`))),
           h('div', { className: 'lpm-controls' },
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('autoUpdate')),
@@ -416,7 +425,7 @@ window.__ModuleLoader__.load({
                 disabled,
                 onChange: event => void savePrefs({ checkIntervalMinutes: Number(event.target.value) }),
               }, intervals.map(minutes => h('option', { key: minutes, value: String(minutes) },
-                minutes === 0 ? t('intervalOff') : `${minutes} ${t('intervalUnit')}`)))),
+                intervalLabel(t, minutes))))),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, `${t('lastCheck')}：${formatTime(t, lastCheckAt)}`)),
             lastAutoRun === null ? null : h('div', { className: 'lpm-control' },
@@ -445,7 +454,8 @@ window.__ModuleLoader__.load({
                 const isOpen = expanded[key] === true
                 const canUpdate = row.installed && row.exists && row.status === 'update-available'
                 const canInstall = row.installed === false && row.exists === true
-                const canRemove = row.installed === true || (row.installed === false && row.exists === true)
+                const selfRow = key === '@local/dsh-local-plugin-manager'
+                const canRemove = !selfRow && (row.installed === true || (row.installed === false && row.exists === true))
                 return h('div', { className: 'lpm-row', key },
                   h('div', { className: 'lpm-row-main' },
                     h('span', { className: 'lpm-row-name' }, row.name !== '' ? row.name : row.alias),
@@ -469,7 +479,7 @@ window.__ModuleLoader__.load({
                       row.status === 'missing-path'
                         ? h('button', { className: 'lpm-btn small danger', disabled, onClick: () => { setDeleteDir(false); setConfirm(row) } }, t('cleanup'))
                         : canRemove
-                          ? h('button', { className: 'lpm-btn small danger', disabled: disabled || key === '@local/dsh-local-plugin-manager', onClick: () => { setDeleteDir(false); setConfirm(row) } }, t('remove'))
+                          ? h('button', { className: 'lpm-btn small danger', disabled, onClick: () => { setDeleteDir(false); setConfirm(row) } }, t('remove'))
                           : null)),
                   row.status === 'no-git' || row.status === 'no-remote' ? h('p', { className: 'lpm-hint' }, t('noGitHint')) : null,
                   row.status === 'missing-path' ? h('p', { className: 'lpm-hint' }, t('missingHint')) : null,

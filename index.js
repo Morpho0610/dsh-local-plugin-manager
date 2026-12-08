@@ -56,7 +56,7 @@ export const inject = ['connection', 'tools']
 export const Config = z.object({
   directories: z.array(z.string()).default(['/opt/dsh-plugins'])
     .description('扫描本地插件的目录（同时是安装与删除的白名单）'),
-  gitTimeoutMs: z.number().step(1).min(1000).default(20000)
+  gitTimeoutMs: z.number().step(1).min(1000).default(30000)
     .description('单条 git 命令的超时（毫秒）'),
   cloneTimeoutMs: z.number().step(1).min(1000).default(120000)
     .description('git clone 的超时（毫秒）'),
@@ -116,7 +116,7 @@ function rowKey(row) {
 export function apply(ctx, config) {
   const options = {
     directories: Array.isArray(config?.directories) ? config.directories : ['/opt/dsh-plugins'],
-    gitTimeoutMs: config?.gitTimeoutMs ?? 20000,
+    gitTimeoutMs: config?.gitTimeoutMs ?? 30000,
     cloneTimeoutMs: config?.cloneTimeoutMs ?? 120000,
     installTimeoutMs: config?.installTimeoutMs ?? 180000,
     checkConcurrency: config?.checkConcurrency ?? 3,

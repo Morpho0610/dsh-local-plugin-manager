@@ -21,7 +21,7 @@ dsh plugin install /opt/dsh-plugins/dsh-local-plugin-manager
 | 更新 | 对单行执行快进更新并重载该 bundle |
 | 全部更新 | 串行更新所有「有更新」的行 |
 | 自动更新 | 开关；开启后周期检查发现可更新项自动应用（仅快进、跳过本地改动与分叉） |
-| 检查周期 | 5/15/30/60/180/360 分钟或关闭 |
+| 检查周期 | 5/15/30/60 分钟或 3/6/12/24 小时，或关闭 |
 | 添加插件 | 粘贴 GitHub 地址 → 克隆到 `/opt/dsh-plugins/<repo>` → 校验 bundle → 安装启用 |
 | 安装 | 对「目录已存在但未安装」的行直接安装 |
 | 移除 | 从 profile 移除；可勾选同时删除目录（有未提交改动时拒绝） |
@@ -44,7 +44,7 @@ action=remove name=dsh-xxx
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `directories` | `['/opt/dsh-plugins']` | 扫描目录，同时是安装/删除白名单 |
-| `gitTimeoutMs` | `20000` | 单条 git 命令超时（毫秒） |
+| `gitTimeoutMs` | `30000` | 单条 git 命令超时（毫秒） |
 | `cloneTimeoutMs` | `120000` | 克隆超时（毫秒） |
 | `installTimeoutMs` | `180000` | `pnpm install` 超时（毫秒） |
 | `checkConcurrency` | `3` | 检查并发仓库数 |
