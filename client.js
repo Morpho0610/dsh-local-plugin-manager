@@ -82,7 +82,6 @@ window.__ModuleLoader__.load({
       .lpm-dialog-actions{display:flex;justify-content:flex-end;gap:8px}
       .lpm-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.5}
       .lpm-check input{margin-top:2px}
-      .lpm-footer{font-size:11px;color:var(--dsw-alias-label-secondary);display:flex;gap:12px;flex-wrap:wrap}
     `
 
     const DICT = {
@@ -136,8 +135,8 @@ window.__ModuleLoader__.load({
         confirmButton: '确认移除',
         cancel: '取消',
         prefsSaved: '设置已保存',
-        builtAt: '构建',
         statusUnknown: '未检查',
+        statusChecking: '检查中…',
         statusUpToDate: '已是最新',
         statusUpdate: '有更新',
         statusAhead: '本地领先',
@@ -202,8 +201,8 @@ window.__ModuleLoader__.load({
         confirmButton: 'Remove',
         cancel: 'Cancel',
         prefsSaved: 'Settings saved',
-        builtAt: 'Build',
         statusUnknown: 'Not checked',
+        statusChecking: 'Checking…',
         statusUpToDate: 'Up to date',
         statusUpdate: 'Update available',
         statusAhead: 'Local commits ahead',
@@ -275,7 +274,10 @@ window.__ModuleLoader__.load({
     }
 
     /** One status badge. */
-    function Badge({ t, row }) {
+    function Badge({ t, row, checking }) {
+      if (checking && row.status === 'unknown') {
+        return h('span', { className: 'lpm-badge muted' }, t('statusChecking'))
+      }
       const badge = badgeFor(t, row)
       return h('span', { className: `lpm-badge ${badge.tone}`.trim() }, badge.label)
     }
@@ -414,6 +416,7 @@ window.__ModuleLoader__.load({
       }
 
       const running = op !== null && (op.state === 'running' || op.state === 'queued')
+      const checking = running && op.kind === 'check'
       const disabled = running
       const updateCount = rows.filter(row => row.installed && row.exists && row.status === 'update-available').length
 
@@ -510,7 +513,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'lpm-row-main' },
                     h('span', { className: 'lpm-row-name' }, row.name !== '' ? row.name : row.alias),
                     h('span', { className: 'lpm-row-ver' }, versionText(row)),
-                    h(Badge, { t, row }),
+                    h(Badge, { t, row, checking }),
                     row.repoUrl !== '' && row.repoUrl !== undefined
                       ? h('a', { className: 'lpm-link', href: row.repoUrl, target: '_blank', rel: 'noreferrer' }, t('repo'))
                       : null,
@@ -537,8 +540,7 @@ window.__ModuleLoader__.load({
                       h('code', null, commit.sha), commit.subject)))
                     : null)
               })),
-
-          h('div', { className: 'lpm-footer' }, h('span', null, `${t('builtAt')} #${BUILD}`))),
+        ),
 
         confirm === null ? null : h('div', { className: 'lpm-overlay', onClick: () => setConfirm(null) },
           h('div', { className: 'lpm-dialog', onClick: event => event.stopPropagation() },
