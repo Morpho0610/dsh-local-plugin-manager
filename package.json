@@ -33,8 +33,17 @@
   "engines": {
     "dsh": ">=0.2.2-rc.5"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Morpho0610/dsh-local-plugin-manager.git"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "*"
+  },
+  "dependencies": {
+    "@deepseek-ai/cosmokit": "1.9.0",
+    "@deepseek-ai/schemastery": "3.19.0",
+    "@standard-schema/spec": "1.1.0"
   },
   "dsh": {
     "bundle": {
