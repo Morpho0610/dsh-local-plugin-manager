@@ -763,21 +763,21 @@ export function apply(ctx, config) {
     },
   }), 'local-plugin-manager: local_plugin_update')
 
-  /** Trim one row for tool output. */
+  /** Trim one row for tool output; every field is JSON-safe so the result stays lossless. */
   function briefRow(row) {
     return {
       name: rowKey(row),
-      dir: row.dir,
-      installed: row.installed,
-      exists: row.exists,
-      status: row.status,
-      localVersion: row.localVersion,
-      remoteVersion: row.remoteVersion,
-      ahead: row.ahead,
-      behind: row.behind,
-      repoUrl: row.repoUrl,
-      branch: row.branch,
-      error: row.error,
+      dir: typeof row.dir === 'string' ? row.dir : '',
+      installed: row.installed === true,
+      exists: row.exists === true,
+      status: typeof row.status === 'string' ? row.status : 'unknown',
+      localVersion: typeof row.localVersion === 'string' ? row.localVersion : '',
+      remoteVersion: typeof row.remoteVersion === 'string' ? row.remoteVersion : '',
+      ahead: Number.isFinite(row.ahead) ? row.ahead : 0,
+      behind: Number.isFinite(row.behind) ? row.behind : 0,
+      repoUrl: typeof row.repoUrl === 'string' ? row.repoUrl : '',
+      branch: typeof row.branch === 'string' ? row.branch : '',
+      error: typeof row.error === 'string' ? row.error : '',
     }
   }
 }
