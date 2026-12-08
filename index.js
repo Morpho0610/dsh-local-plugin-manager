@@ -49,6 +49,9 @@ const OPERATION_TTL_MS = 10 * 60 * 1000
 const GITHUB_HTTPS = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(?:\.git)?$/
 const GITHUB_SSH = /^git@github\.com:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(?:\.git)?$/
 
+/** Services this plugin reads through the context proxy. */
+export const inject = ['connection', 'tools']
+
 /** Row configuration; all values are defaults a profile may override. */
 export const Config = z.object({
   directories: z.array(z.string()).default(['/opt/dsh-plugins'])
@@ -693,6 +696,33 @@ export function apply(ctx, config) {
       dir: { type: 'string', description: 'install 用：已扫描到的插件目录绝对路径' },
       all: { type: 'boolean', description: 'update 用：更新全部可更新项' },
       deleteDir: { type: 'boolean', description: 'remove 用：同时删除本地目录（不可恢复）' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          action: { type: 'string', required: true, description: '实际执行的动作。' },
+        },
+      },
+      render: (_args, value) => {
+        const lines = []
+        if (Array.isArray(value?.rows)) {
+          for (const row of value.rows.slice(0, 20)) {
+            lines.push(`${row.name} · ${row.status}${row.localVersion !== '' ? ` · v${row.localVersion}` : ''}${row.remoteVersion !== '' && row.remoteVersion !== row.localVersion ? ` → v${row.remoteVersion}` : ''}`)
+          }
+        }
+        if (Array.isArray(value?.results)) {
+          for (const result of value.results.slice(0, 20)) {
+            lines.push(result.ok === false
+              ? `${result.name}：失败 — ${result.error ?? '未知错误'}`
+              : `${result.name}${result.fromVersion !== undefined ? ` v${result.fromVersion} → v${result.toVersion}` : ''}${result.note !== undefined && result.note !== '' ? `（${result.note}）` : ''}`)
+          }
+        }
+        if (value?.ok === false) lines.push(`失败：${value.error ?? '未知错误'}`)
+        if (lines.length === 0) lines.push(JSON.stringify(value))
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
     },
     async execute(args) {
       const action = typeof args?.action === 'string' ? args.action : ''
