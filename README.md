@@ -1,6 +1,6 @@
 # 本地插件管理器
 
-管理当前 profile 中以 `link:` / `file:` 安装的本地 DSH 插件：检查 Git 远端、一键快进更新并重载、按周期自动检查（可选自动更新），以及从 GitHub 地址新增、安装已有目录、从 profile 移除或连目录删除。全程不需要每次粘贴仓库地址。
+管理当前 profile 中以 `link:` / `file:` 安装的本地 DSH 插件：检查 Git 远端、一键快进更新并重载、按周期自动检查（可选自动更新），以及从 GitHub 地址新增、安装已有目录；卸载仍走 DSH 插件管理，面板只为「路径缺失」提供清理。全程不需要每次粘贴仓库地址。
 
 ## 安装
 
@@ -24,7 +24,7 @@ dsh plugin install /opt/dsh-plugins/dsh-local-plugin-manager
 | 检查周期 | 6 / 12 / 24 小时（默认 6 小时） |
 | 添加插件 | 粘贴 GitHub 地址 → 克隆到 `/opt/dsh-plugins/<repo>` → 校验 bundle → 安装启用 |
 | 安装 | 对「目录已存在但未安装」的行直接安装 |
-| 移除 | 从 profile 移除；可勾选同时删除目录（有未提交改动时拒绝） |
+| 清理条目 | 仅对「路径缺失」的行出现：把失效依赖从 profile 摘掉 |
 
 对话里也可以让 agent 调用工具 `local_plugin_update`：
 

@@ -130,7 +130,9 @@ window.__ModuleLoader__.load({
         refreshNote: '客户端代码有变化时需刷新页面生效。',
         selfNote: '管理器自身已更新，页面即将刷新。',
         confirmTitle: '移除插件',
+        cleanupTitle: '清理条目',
         confirmText: '将从 profile 中移除「{name}」并停用。默认保留 /opt 下的目录，可以随时重新安装。',
+        cleanupText: '依赖「{name}」指向的目录已不存在，清理后该条目会从 profile 中移除。',
         confirmDelete: '同时删除本地目录（不可恢复）',
         confirmDeleteWarn: '该目录会被永久删除；有未提交改动时管理器会拒绝删除。',
         confirmButton: '确认移除',
@@ -195,7 +197,9 @@ window.__ModuleLoader__.load({
         refreshNote: 'Refresh the page when client-side code changed.',
         selfNote: 'The manager itself was updated; the page is about to refresh.',
         confirmTitle: 'Remove plugin',
+        cleanupTitle: 'Clean up entry',
         confirmText: 'Removes "{name}" from the profile and disables it. The directory under /opt is kept by default, so it can be reinstalled later.',
+        cleanupText: 'The directory "{name}" points at is gone; cleaning up removes the entry from the profile.',
         confirmDelete: 'Also delete the local directory (irreversible)',
         confirmDeleteWarn: 'The directory is permanently deleted; the manager refuses when it has uncommitted changes.',
         confirmButton: 'Remove',
@@ -266,10 +270,11 @@ window.__ModuleLoader__.load({
 
     /** Version transition text for one row. */
     function versionText(row) {
-      const from = row.localVersion !== '' ? `v${row.localVersion}` : 'v?'
-      const to = row.remoteVersion !== '' ? `v${row.remoteVersion}` : ''
-      if (to === '' || to === from) return from
-      return `${from} → ${to}`
+      const local = typeof row.localVersion === 'string' ? row.localVersion : ''
+      const remote = typeof row.remoteVersion === 'string' ? row.remoteVersion : ''
+      const from = local !== '' ? `v${local}` : 'v?'
+      if (remote === '' || `v${remote}` === from) return from
+      return `${from} → v${remote}`
     }
 
     /** One status badge. */
@@ -308,6 +313,7 @@ window.__ModuleLoader__.load({
       const [deleteDir, setDeleteDir] = React.useState(false)
       const [ddOpen, setDdOpen] = React.useState(false)
       const ddRef = React.useRef(null)
+      const autoChecked = React.useRef(false)
       const pollRef = React.useRef(null)
 
       const stopPolling = () => {
@@ -348,6 +354,13 @@ window.__ModuleLoader__.load({
       }, [ctx])
 
       React.useEffect(() => { void load() }, [load])
+
+      // A freshly opened panel has no statuses yet; run one check so rows are not all "未检查".
+      React.useEffect(() => {
+        if (phase !== 'ready' || lastCheckAt !== null || op !== null || autoChecked.current) return
+        autoChecked.current = true
+        void start('startCheck', {})
+      }, [phase, lastCheckAt])
 
       const kindLabel = kind => {
         const map = { check: 'opCheck', update: 'opUpdate', add: 'opAdd', install: 'opInstall', remove: 'opRemove' }
@@ -396,7 +409,7 @@ window.__ModuleLoader__.load({
         try {
           const value = await callRpc(ctx, 'savePrefs', patch)
           setPrefs(value.prefs)
-          setNotice({ kind: 'ok', text: t('prefsSaved') })
+          setNotice(null)
         } catch (failure) {
           setNotice({ kind: 'error', text: failure instanceof Error ? failure.message : String(failure) })
         }
@@ -494,8 +507,6 @@ window.__ModuleLoader__.load({
                 const isOpen = expanded[key] === true
                 const canUpdate = row.installed && row.exists && row.status === 'update-available'
                 const canInstall = row.installed === false && row.exists === true
-                const selfRow = key === '@local/dsh-local-plugin-manager'
-                const canRemove = !selfRow && (row.installed === true || (row.installed === false && row.exists === true))
                 return h('div', { className: 'lpm-row', key },
                   h('div', { className: 'lpm-row-main' },
                     h('span', { className: 'lpm-row-name' }, row.name !== '' ? row.name : row.alias),
@@ -518,9 +529,7 @@ window.__ModuleLoader__.load({
                         : null,
                       row.status === 'missing-path'
                         ? h('button', { className: 'lpm-btn small danger', disabled, onClick: () => { setDeleteDir(false); setConfirm(row) } }, t('cleanup'))
-                        : canRemove
-                          ? h('button', { className: 'lpm-btn small danger', disabled, onClick: () => { setDeleteDir(false); setConfirm(row) } }, t('remove'))
-                          : null)),
+                        : null)),
                   row.status === 'no-git' || row.status === 'no-remote' ? h('p', { className: 'lpm-hint' }, t('noGitHint')) : null,
                   row.status === 'missing-path' ? h('p', { className: 'lpm-hint' }, t('missingHint')) : null,
                   row.error !== undefined && row.error !== '' ? h('p', { className: 'lpm-hint' }, row.error) : null,
@@ -553,8 +562,8 @@ window.__ModuleLoader__.load({
 
         confirm === null ? null : h('div', { className: 'lpm-overlay', onClick: () => setConfirm(null) },
           h('div', { className: 'lpm-dialog', onClick: event => event.stopPropagation() },
-            h('h4', { className: 'lpm-dialog-title' }, t('confirmTitle')),
-            h('p', { className: 'lpm-dialog-text' }, t('confirmText').replace('{name}', confirm.name !== '' ? confirm.name : confirm.alias)),
+            h('h4', { className: 'lpm-dialog-title' }, confirm.exists ? t('confirmTitle') : t('cleanupTitle')),
+            h('p', { className: 'lpm-dialog-text' }, (confirm.exists ? t('confirmText') : t('cleanupText')).replace('{name}', confirm.name !== '' ? confirm.name : confirm.alias)),
             confirm.exists
               ? h('label', { className: 'lpm-check' },
                 h('input', {
