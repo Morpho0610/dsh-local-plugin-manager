@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 2
+    const BUILD = 3
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -39,6 +39,9 @@ window.__ModuleLoader__.load({
       .lpm-dd-item:hover{background:var(--dsw-alias-bg-layer-2)}
       .lpm-dd-item.selected{color:var(--dsw-alias-brand-primary);font-weight:600}
       .lpm-dd-check{font-size:12px}
+      .lpm-input{font-family:inherit;width:200px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
+      .lpm-input:focus{border-color:var(--dsw-alias-brand-primary)}
+      .lpm-input:disabled{opacity:.55}
       .lpm-btn{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
       .lpm-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
       .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff;font-weight:600}
@@ -94,6 +97,12 @@ window.__ModuleLoader__.load({
         intervalOff: '关闭定时检查',
         intervalUnit: '分钟',
         hourUnit: '小时',
+        proxy: '走代理',
+        proxyHint: '开启后检查与更新先走代理；代理连不上时自动回退直连。',
+        proxyPlaceholder: 'http://192.168.5.105:7890',
+        proxyApplied: '代理已保存',
+        proxyFallbackNote: '代理不可用，本次已改走直连',
+        viaProxy: '经代理',
         retry: '重试',
         checkNow: '立即检查',
         updateAll: '全部更新',
@@ -160,6 +169,12 @@ window.__ModuleLoader__.load({
         intervalOff: 'Disable periodic checks',
         intervalUnit: 'min',
         hourUnit: 'h',
+        proxy: 'Use proxy',
+        proxyHint: 'When on, checks and updates try the proxy first and fall back to a direct connection.',
+        proxyPlaceholder: 'http://192.168.5.105:7890',
+        proxyApplied: 'Proxy saved',
+        proxyFallbackNote: 'The proxy was unreachable; this run used a direct connection',
+        viaProxy: 'via proxy',
         retry: 'Retry',
         checkNow: 'Check now',
         updateAll: 'Update all',
@@ -310,6 +325,7 @@ window.__ModuleLoader__.load({
       const [confirm, setConfirm] = React.useState(null)
       const [deleteDir, setDeleteDir] = React.useState(false)
       const [ddOpen, setDdOpen] = React.useState(false)
+      const [proxyDraft, setProxyDraft] = React.useState('')
       const ddRef = React.useRef(null)
       const autoChecked = React.useRef(false)
       const pollRef = React.useRef(null)
@@ -340,6 +356,7 @@ window.__ModuleLoader__.load({
           const value = await callRpc(ctx, 'describe')
           setRows(Array.isArray(value.rows) ? value.rows : [])
           setPrefs(value.prefs ?? { autoUpdate: false, checkIntervalMinutes: 360 })
+          setProxyDraft(value.prefs?.proxyUrl ?? '')
           setIntervals(Array.isArray(value.intervals) ? value.intervals : [360, 720, 1440])
           setLastCheckAt(value.lastCheckAt ?? null)
           setLastAutoRun(value.lastAutoRun ?? null)
@@ -485,6 +502,32 @@ window.__ModuleLoader__.load({
             lastAutoRun === null ? null : h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' },
                 `${t('autoRun')}：${formatTime(t, lastAutoRun.at)} · ${t('updatedCount').replace('{n}', String(lastAutoRun.updated ?? 0))}`))),
+          h('div', { className: 'lpm-controls', style: { borderTop: 'none', paddingTop: 0 } },
+            h('div', { className: 'lpm-control' },
+              h('span', { className: 'lpm-control-label' }, t('proxy')),
+              h(Switch, {
+                checked: prefs.useProxy === true,
+                disabled,
+                label: t('proxy'),
+                onChange: value => void savePrefs({ useProxy: value }),
+              })),
+            h('div', { className: 'lpm-control' },
+              h('input', {
+                className: 'lpm-input',
+                value: proxyDraft,
+                placeholder: t('proxyPlaceholder'),
+                disabled,
+                onChange: event => setProxyDraft(event.target.value),
+                onBlur: () => {
+                  if (proxyDraft !== (prefs.proxyUrl ?? '')) void savePrefs({ proxyUrl: proxyDraft })
+                },
+                onKeyDown: event => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  if (proxyDraft !== (prefs.proxyUrl ?? '')) void savePrefs({ proxyUrl: proxyDraft })
+                },
+              })),
+            h('span', { className: 'lpm-hint' }, t('proxyHint'))),
           h('p', { className: 'lpm-hint' }, t('autoUpdateHint')),
           h('p', { className: 'lpm-hint' }, t('summary').replace('{total}', String(rows.filter(row => row.installed && row.exists).length)).replace('{updatable}', String(updateCount))),
 
@@ -535,6 +578,7 @@ window.__ModuleLoader__.load({
                   row.status === 'no-git' || row.status === 'no-remote' ? h('p', { className: 'lpm-hint' }, t('noGitHint')) : null,
                   row.status === 'missing-path' ? h('p', { className: 'lpm-hint' }, t('missingHint')) : null,
                   row.error !== undefined && row.error !== '' ? h('p', { className: 'lpm-hint' }, row.error) : null,
+                  row.proxyFallback === true ? h('p', { className: 'lpm-hint' }, t('proxyFallbackNote')) : null,
                   isOpen && Array.isArray(row.commits) && row.commits.length > 0
                     ? h('ul', { className: 'lpm-commits' }, row.commits.map(commit => h('li', { key: commit.sha },
                       h('code', null, commit.sha), commit.subject)))

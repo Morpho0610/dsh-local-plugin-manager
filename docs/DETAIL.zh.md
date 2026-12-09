@@ -34,4 +34,6 @@
 | `runPnpmInstall` | `true` | 依赖变化时自动安装 |
 | `autoRollback` | `true` | 安装失败回滚提交 |
 
-面板里的「自动更新」与「检查周期」存在 `<DSH_HOME>/integrations/dsh-local-plugin-manager/settings.json`，即时生效。
+「走代理」开关控制检查与更新是否先走代理：代理失败（超时/TLS/连接被拒）时自动用直连重试一次，并在行内注明「代理不可用，本次已改走直连」。代理地址可在同一行编辑。
+
+面板里的「自动更新」「检查周期」「走代理」与代理地址存在 `<DSH_HOME>/integrations/dsh-local-plugin-manager/settings.json`，即时生效。

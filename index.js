@@ -117,6 +117,35 @@ export function apply(ctx, config) {
     autoRollback: config?.autoRollback !== false,
   }
 
+  /** Proxy URL to use for this call, or '' when the switch is off. */
+  function gitProxy() {
+    const prefs = readPrefs()
+    return prefs.useProxy === true && typeof prefs.proxyUrl === 'string' ? prefs.proxyUrl : ''
+  }
+
+  /** Whether an error text looks like a transport failure worth retrying without the proxy. */
+  function looksLikeNetworkError(text) {
+    if (typeof text !== 'string') return false
+    return /(超时|timed out|timeout|TLS|GnuTLS|unable to access|could not resolve|Connection (refused|reset|closed)|Failed to connect|SSL|RPC failed|early EOF|non-properly terminated)/i.test(text)
+  }
+
+  /**
+   * Run one git attempt with the configured proxy, and retry directly when the
+   * proxy path fails for transport reasons. Returns the first usable result.
+   * @param {(proxy: string) => Promise<object>} attempt - operation taking a proxy URL ('' = direct).
+   * @returns {Promise<{ result: object, via: 'proxy'|'direct', fallback: boolean }>}
+   */
+  async function withProxyFallback(attempt) {
+    const proxy = gitProxy()
+    if (proxy === '') return { result: await attempt(''), via: 'direct', fallback: false }
+    const first = await attempt(proxy)
+    const failed = first?.ok === false || first?.status === 'error'
+    if (!failed || !looksLikeNetworkError(first?.error)) return { result: first, via: 'proxy', fallback: false }
+    const second = await attempt('')
+    const secondOk = second?.ok !== false && second?.status !== 'error'
+    return { result: second, via: secondOk ? 'direct' : 'proxy', fallback: true }
+  }
+
   /** Last check result per directory, merged into freshly discovered rows. */
   const checked = new Map()
   /** Operations by id, recent first. */
@@ -228,7 +257,8 @@ export function apply(ctx, config) {
       operation.rows = rows
     }
     await mapLimit(targets, options.checkConcurrency, async row => {
-      const result = await checkRepo(row.dir, { timeoutMs: options.gitTimeoutMs })
+      const { result: checked, via, fallback } = await withProxyFallback(proxy => checkRepo(row.dir, { timeoutMs: options.gitTimeoutMs, proxy }))
+      const result = { ...checked, via, proxyFallback: fallback }
       remember(result)
       if (operation !== null && operation !== undefined) {
         operation.progress.done += 1
@@ -317,20 +347,22 @@ export function apply(ctx, config) {
   async function updateOne(row) {
     const before = await readManifest(row.dir)
     const fromVersion = before?.version ?? row.localVersion
-    const fast = await fastForward(row.dir, { timeoutMs: options.gitTimeoutMs })
+    const { result: fast, via, fallback } = await withProxyFallback(proxy => fastForward(row.dir, { timeoutMs: options.gitTimeoutMs, proxy }))
+    const proxyNote = fallback ? '代理不可用，已改走直连' : via === 'proxy' ? '经代理' : ''
     if (!fast.ok) {
-      return { name: rowKey(row), ok: false, fromVersion, toVersion: fromVersion, error: fast.error, reloaded: false, note: '' }
+      return { name: rowKey(row), ok: false, fromVersion, toVersion: fromVersion, error: fast.error, reloaded: false, note: proxyNote }
     }
     const after = await readManifest(row.dir)
     const toVersion = after?.version ?? fromVersion
     const manifestChanged = fast.changedFiles.includes('package.json') || fast.changedFiles.includes('pnpm-lock.yaml')
     let installNote = ''
     if (manifestChanged && options.runPnpmInstall && await hasOwnDependencyTree(row.dir)) {
-      const install = await pnpmInstall(row.dir, options.installTimeoutMs)
+      const install = await pnpmInstall(row.dir, options.installTimeoutMs, gitProxy())
       if (!install.ok) {
         let rolledBack = false
         if (options.autoRollback && fast.fromSha !== '') rolledBack = await resetHard(row.dir, fast.fromSha, options.gitTimeoutMs)
-        remember(await checkRepo(row.dir, { timeoutMs: options.gitTimeoutMs }).catch(() => row))
+        const restored = await readManifest(row.dir)
+        remember({ ...row, localVersion: restored?.version ?? row.localVersion, localSha: fast.fromSha, status: 'update-available', behind: 0, ahead: 0, commits: [], hasUpdate: false, error: undefined })
         return {
           name: rowKey(row),
           ok: false,
@@ -343,7 +375,21 @@ export function apply(ctx, config) {
       }
       installNote = '依赖已安装'
     }
-    const updatedRow = { ...row, ...(await checkRepo(row.dir, { timeoutMs: options.gitTimeoutMs }).catch(() => row)) }
+    const updatedRow = {
+      ...row,
+      localVersion: toVersion,
+      remoteVersion: toVersion,
+      localSha: fast.toSha,
+      remoteSha: fast.toSha,
+      ahead: 0,
+      behind: 0,
+      commits: [],
+      hasUpdate: false,
+      status: 'up-to-date',
+      error: undefined,
+      via,
+      proxyFallback: fallback,
+    }
     remember(updatedRow)
     const reload = await reloadBundle(updatedRow)
     return {
@@ -356,7 +402,7 @@ export function apply(ctx, config) {
       changedFiles: fast.changedFiles,
       reloaded: reload.reloaded,
       fiberPhase: reload.fiberPhase,
-      note: [installNote, reload.note].filter(Boolean).join('；'),
+      note: [proxyNote, installNote, reload.note].filter(Boolean).join('；'),
     }
   }
 
@@ -448,8 +494,8 @@ export function apply(ctx, config) {
     if (deleteDir === true && row.exists) {
       try {
         const target = assertManagedDir(row.dir)
-        const repo = await checkRepo(target, { timeoutMs: options.gitTimeoutMs }).catch(() => null)
-        if (repo?.status === 'dirty') throw new Error('目录有未提交改动，已拒绝删除')
+        const repo = await inspectRepo(target, options.gitTimeoutMs).catch(() => null)
+        if (repo?.dirty === true) throw new Error('目录有未提交改动，已拒绝删除')
         await rm(target, { recursive: true, force: true })
         removedDir = true
         note = removedFromProfile ? '已从 profile 移除并删除目录' : '已删除目录'
@@ -716,6 +762,8 @@ export function apply(ctx, config) {
       repoUrl: typeof row.repoUrl === 'string' ? row.repoUrl : '',
       branch: typeof row.branch === 'string' ? row.branch : '',
       error: typeof row.error === 'string' ? row.error : '',
+      via: typeof row.via === 'string' ? row.via : '',
+      proxyFallback: row.proxyFallback === true,
     }
   }
 }
