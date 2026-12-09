@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 4
+    const BUILD = 5
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -27,8 +27,10 @@ window.__ModuleLoader__.load({
       .lpm-title{font-size:16px;font-weight:600;margin:0}
       .lpm-hint{margin:2px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.6}
       .lpm-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
+      .lpm-controls.inline{flex-wrap:nowrap;gap:8px;overflow-x:auto;padding-bottom:2px}
       .lpm-control{display:flex;align-items:center;gap:8px}
       .lpm-control-label{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+      .lpm-controls.inline .lpm-control{gap:6px}
       .lpm-dd{position:relative;flex:none}
       .lpm-dd-trigger{font-family:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:118px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer}
       .lpm-dd-trigger:disabled{opacity:.5;cursor:default}
@@ -39,12 +41,10 @@ window.__ModuleLoader__.load({
       .lpm-dd-item:hover{background:var(--dsw-alias-bg-layer-2)}
       .lpm-dd-item.selected{color:var(--dsw-alias-brand-primary);font-weight:600}
       .lpm-dd-check{font-size:12px}
-      .lpm-input{font-family:inherit;width:150px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
+      .lpm-input{font-family:inherit;width:138px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
       .lpm-input:focus{border-color:var(--dsw-alias-brand-primary)}
       .lpm-input:disabled{opacity:.55}
-      .lpm-input.port{width:72px}
-      .lpm-select{font-family:inherit;width:92px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
-      .lpm-select:disabled{opacity:.55}
+      .lpm-input.port{width:64px}
       .lpm-btn{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
       .lpm-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
       .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff;font-weight:600}
@@ -103,6 +103,7 @@ window.__ModuleLoader__.load({
         proxy: '走代理',
         proxyHint: '开启后检查与更新先走代理；代理连不上时自动回退直连。',
         proxyProtocol: '协议',
+        proxyDirect: '直接连接',
         proxyHost: '服务器',
         proxyPort: '端口',
         proxyHostPlaceholder: '192.168.5.105',
@@ -178,6 +179,7 @@ window.__ModuleLoader__.load({
         proxy: 'Use proxy',
         proxyHint: 'When on, checks and updates try the proxy first and fall back to a direct connection.',
         proxyProtocol: 'Protocol',
+        proxyDirect: 'Direct',
         proxyHost: 'Server',
         proxyPort: 'Port',
         proxyHostPlaceholder: '192.168.5.105',
@@ -297,6 +299,41 @@ window.__ModuleLoader__.load({
       return `${from} → v${remote}`
     }
 
+    /**
+     * One dropdown that follows the panel's dropdown rule: a pill trigger with a
+     * caret, and a rounded menu whose selected row is tinted and carries a check.
+     * Native <select> is not used anywhere in this page.
+     * @param {object} props - open state, ref, current label, options and select handler.
+     * @returns {object} a React element.
+     */
+    function menuDropdown(props) {
+      const width = Number.isFinite(props.width) ? props.width : 118
+      return h('div', { className: 'lpm-dd', ref: props.nodeRef },
+        h('button', {
+          type: 'button',
+          className: 'lpm-dd-trigger',
+          style: { width },
+          disabled: props.disabled === true,
+          'aria-haspopup': 'listbox',
+          'aria-expanded': props.open === true,
+          onClick: props.onToggle,
+        },
+          h('span', { className: 'lpm-dd-value' }, props.label),
+          h('span', { className: 'lpm-dd-caret' }, '▾')),
+        props.open === true
+          ? h('ul', { className: 'lpm-dd-menu', role: 'listbox', style: { minWidth: Math.max(132, width) } },
+            props.options.map(option => h('li', {
+              key: String(option.value),
+              role: 'option',
+              'aria-selected': option.value === props.value,
+              className: `lpm-dd-item${option.value === props.value ? ' selected' : ''}`,
+              onClick: () => props.onSelect(option.value),
+            },
+              h('span', null, option.label),
+              option.value === props.value ? h('span', { className: 'lpm-dd-check' }, '✓') : null)))
+          : null)
+    }
+
     /** One status badge. */
     function Badge({ t, row, checking }) {
       if (checking && row.status === 'unknown') {
@@ -334,10 +371,12 @@ window.__ModuleLoader__.load({
       const [confirm, setConfirm] = React.useState(null)
       const [deleteDir, setDeleteDir] = React.useState(false)
       const [ddOpen, setDdOpen] = React.useState(false)
+      const [pdOpen, setPdOpen] = React.useState(false)
       const [proxyProtocols, setProxyProtocols] = React.useState(['http', 'https', 'socks5'])
       const [proxyHostDraft, setProxyHostDraft] = React.useState('')
       const [proxyPortDraft, setProxyPortDraft] = React.useState('')
       const ddRef = React.useRef(null)
+      const pdRef = React.useRef(null)
       const autoChecked = React.useRef(false)
       const pollRef = React.useRef(null)
 
@@ -351,16 +390,23 @@ window.__ModuleLoader__.load({
       React.useEffect(() => stopPolling, [])
 
       React.useEffect(() => {
-        if (!ddOpen) return undefined
-        const onDown = event => { if (ddRef.current !== null && !ddRef.current.contains(event.target)) setDdOpen(false) }
-        const onKey = event => { if (event.key === 'Escape') setDdOpen(false) }
+        if (!ddOpen && !pdOpen) return undefined
+        const onDown = event => {
+          if (ddRef.current !== null && !ddRef.current.contains(event.target)) setDdOpen(false)
+          if (pdRef.current !== null && !pdRef.current.contains(event.target)) setPdOpen(false)
+        }
+        const onKey = event => {
+          if (event.key !== 'Escape') return
+          setDdOpen(false)
+          setPdOpen(false)
+        }
         document.addEventListener('mousedown', onDown)
         document.addEventListener('keydown', onKey)
         return () => {
           document.removeEventListener('mousedown', onDown)
           document.removeEventListener('keydown', onKey)
         }
-      }, [ddOpen])
+      }, [ddOpen, pdOpen])
 
       const load = React.useCallback(async () => {
         try {
@@ -485,37 +531,26 @@ window.__ModuleLoader__.load({
               })),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('interval')),
-              h('div', { className: 'lpm-dd', ref: ddRef },
-                h('button', {
-                  type: 'button',
-                  className: 'lpm-dd-trigger',
-                  disabled,
-                  'aria-haspopup': 'listbox',
-                  'aria-expanded': ddOpen,
-                  onClick: () => setDdOpen(open => !open),
+              menuDropdown({
+                nodeRef: ddRef,
+                open: ddOpen,
+                disabled,
+                width: 118,
+                label: intervalLabel(t, prefs.checkIntervalMinutes),
+                value: prefs.checkIntervalMinutes,
+                options: intervals.map(minutes => ({ value: minutes, label: intervalLabel(t, minutes) })),
+                onToggle: () => setDdOpen(open => !open),
+                onSelect: value => {
+                  setDdOpen(false)
+                  void savePrefs({ checkIntervalMinutes: value })
                 },
-                  h('span', { className: 'lpm-dd-value' }, intervalLabel(t, prefs.checkIntervalMinutes)),
-                  h('span', { className: 'lpm-dd-caret' }, '▾')),
-                ddOpen
-                  ? h('ul', { className: 'lpm-dd-menu', role: 'listbox' }, intervals.map(minutes => h('li', {
-                    key: minutes,
-                    role: 'option',
-                    'aria-selected': minutes === prefs.checkIntervalMinutes,
-                    className: `lpm-dd-item${minutes === prefs.checkIntervalMinutes ? ' selected' : ''}`,
-                    onClick: () => {
-                      setDdOpen(false)
-                      void savePrefs({ checkIntervalMinutes: minutes })
-                    },
-                  },
-                    h('span', null, intervalLabel(t, minutes)),
-                    minutes === prefs.checkIntervalMinutes ? h('span', { className: 'lpm-dd-check' }, '✓') : null)))
-                  : null)),
+              })),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, `${t('lastCheck')}：${formatTime(t, lastCheckAt)}`)),
             lastAutoRun === null ? null : h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' },
                 `${t('autoRun')}：${formatTime(t, lastAutoRun.at)} · ${t('updatedCount').replace('{n}', String(lastAutoRun.updated ?? 0))}`))),
-          h('div', { className: 'lpm-controls', style: { borderTop: 'none', paddingTop: 0 } },
+          h('div', { className: 'lpm-controls inline', style: { borderTop: 'none', paddingTop: 0 } },
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('proxy')),
               h(Switch, {
@@ -526,12 +561,23 @@ window.__ModuleLoader__.load({
               })),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('proxyProtocol')),
-              h('select', {
-                className: 'lpm-select',
-                value: prefs.proxyProtocol ?? 'http',
+              menuDropdown({
+                nodeRef: pdRef,
+                open: pdOpen,
                 disabled,
-                onChange: event => void savePrefs({ proxyProtocol: event.target.value }),
-              }, proxyProtocols.map(protocol => h('option', { key: protocol, value: protocol }, protocol)))),
+                width: 104,
+                label: prefs.useProxy === true ? (prefs.proxyProtocol ?? 'http') : t('proxyDirect'),
+                value: prefs.useProxy === true ? (prefs.proxyProtocol ?? 'http') : 'direct',
+                options: [
+                  { value: 'direct', label: t('proxyDirect') },
+                  ...proxyProtocols.map(protocol => ({ value: protocol, label: protocol })),
+                ],
+                onToggle: () => setPdOpen(open => !open),
+                onSelect: value => {
+                  setPdOpen(false)
+                  void savePrefs(value === 'direct' ? { useProxy: false } : { useProxy: true, proxyProtocol: value })
+                },
+              })),
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('proxyHost')),
               h('input', {
