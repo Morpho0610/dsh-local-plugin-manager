@@ -11,7 +11,7 @@ Manages the local DSH plugins installed into the current profile through `link:`
 - **Periodic check and auto update**: intervals of 6, 12 or 24 hours (6 by default). With auto update on, each due check applies the available updates. It only touches clean, fast-forwardable repositories; dirty, diverged, ahead and non-Git rows are skipped.
 - **Agent tool**: `local_plugin_update` exposes `list` / `check` / `update` / `add` / `install` / `remove`.
 
-The **Use proxy** switch sends checks and updates through the configured proxy first and retries once over a direct connection when the proxy fails (timeout, TLS, refused connection), noting it on the row. The proxy row holds protocol (Direct / http / https / socks5), server and port, with no separate switch; choosing Direct turns the proxy off. Dropdowns are drawn by the panel itself, never native selects.
+The **Use proxy** switch sends checks and updates through the configured proxy first and retries once over a direct connection when the proxy fails (timeout, TLS, refused connection), noting it on the row. The proxy row holds protocol (Direct / http / https / socks5), server and port, with no separate switch; choosing Direct turns the proxy off. The server defaults to and is hinted as `127.0.0.1` and may be left empty; a malformed host or port is silently corrected to `127.0.0.1` / `7890` on blur. Dropdowns are drawn by the panel itself, never native selects.
 
 ## Entry point
 

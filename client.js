@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 6
+    const BUILD = 7
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
         proxyDirect: '直接连接',
         proxyHost: '服务器',
         proxyPort: '端口',
-        proxyHostPlaceholder: '192.168.5.105',
+        proxyHostPlaceholder: '127.0.0.1',
         proxyApplied: '代理已保存',
         proxyFallbackNote: '代理不可用，本次已改走直连',
         viaProxy: '经代理',
@@ -181,7 +181,7 @@ window.__ModuleLoader__.load({
         proxyDirect: 'Direct',
         proxyHost: 'Server',
         proxyPort: 'Port',
-        proxyHostPlaceholder: '192.168.5.105',
+        proxyHostPlaceholder: '127.0.0.1',
         proxyApplied: 'Proxy saved',
         proxyFallbackNote: 'The proxy was unreachable; this run used a direct connection',
         viaProxy: 'via proxy',
@@ -242,6 +242,28 @@ window.__ModuleLoader__.load({
         noGitHint: 'This directory has no Git repository, so it cannot be updated automatically; remove it or maintain it by hand.',
         missingHint: 'The directory the dependency points at is gone; clean up the entry.',
       },
+    }
+
+    /** Empty host is allowed; a malformed one becomes 127.0.0.1. */
+    function normalizeHostField(value) {
+      const host = typeof value === 'string' ? value.trim() : ''
+      if (host === '') return ''
+      if (/^[A-Za-z0-9_.:-]+$/.test(host)) {
+        if (host.includes(':')) return host
+        if (/^[0-9.]+$/.test(host)) {
+          const parts = host.split('.')
+          if (parts.length === 4 && parts.every(part => part !== '' && Number(part) <= 255)) return host
+          return '127.0.0.1'
+        }
+        return host
+      }
+      return '127.0.0.1'
+    }
+
+    /** A malformed or out-of-range port becomes 7890. */
+    function normalizePortField(value) {
+      const port = Number.parseInt(String(value ?? '').trim(), 10)
+      return Number.isInteger(port) && port > 0 && port <= 65535 ? port : 7890
     }
 
     /** Label for one periodic-check choice, shown in hours. */
@@ -578,12 +600,17 @@ window.__ModuleLoader__.load({
                 disabled: disabled || prefs.useProxy !== true,
                 onChange: event => setProxyHostDraft(event.target.value),
                 onBlur: () => {
-                  if (proxyHostDraft !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: proxyHostDraft })
+                  // Empty stays empty; anything malformed silently becomes the loopback default.
+                  const normalized = normalizeHostField(proxyHostDraft)
+                  setProxyHostDraft(normalized)
+                  if (normalized !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: normalized })
                 },
                 onKeyDown: event => {
                   if (event.key !== 'Enter') return
                   event.preventDefault()
-                  if (proxyHostDraft !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: proxyHostDraft })
+                  const normalized = normalizeHostField(proxyHostDraft)
+                  setProxyHostDraft(normalized)
+                  if (normalized !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: normalized })
                 },
               })),
             h('div', { className: 'lpm-control' },
@@ -596,12 +623,17 @@ window.__ModuleLoader__.load({
                 disabled: disabled || prefs.useProxy !== true,
                 onChange: event => setProxyPortDraft(event.target.value.replace(/[^0-9]/g, '')),
                 onBlur: () => {
-                  if (proxyPortDraft !== String(prefs.proxyPort ?? '')) void savePrefs({ proxyPort: Number(proxyPortDraft) })
+                  // A malformed or out-of-range port silently falls back to 7890.
+                  const normalized = normalizePortField(proxyPortDraft)
+                  setProxyPortDraft(String(normalized))
+                  if (normalized !== prefs.proxyPort) void savePrefs({ proxyPort: normalized })
                 },
                 onKeyDown: event => {
                   if (event.key !== 'Enter') return
                   event.preventDefault()
-                  if (proxyPortDraft !== String(prefs.proxyPort ?? '')) void savePrefs({ proxyPort: Number(proxyPortDraft) })
+                  const normalized = normalizePortField(proxyPortDraft)
+                  setProxyPortDraft(String(normalized))
+                  if (normalized !== prefs.proxyPort) void savePrefs({ proxyPort: normalized })
                 },
               }))),
           h('p', { className: 'lpm-hint' }, t('autoUpdateHint')),
