@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 5
+    const BUILD = 6
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -27,10 +27,9 @@ window.__ModuleLoader__.load({
       .lpm-title{font-size:16px;font-weight:600;margin:0}
       .lpm-hint{margin:2px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.6}
       .lpm-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--dsw-alias-border-l1);padding-top:12px}
-      .lpm-controls.inline{flex-wrap:nowrap;gap:8px;overflow-x:auto;padding-bottom:2px}
+      .lpm-controls.proxy{padding-top:10px;gap:8px 14px}
       .lpm-control{display:flex;align-items:center;gap:8px}
       .lpm-control-label{font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
-      .lpm-controls.inline .lpm-control{gap:6px}
       .lpm-dd{position:relative;flex:none}
       .lpm-dd-trigger{font-family:inherit;display:flex;align-items:center;justify-content:space-between;gap:8px;width:118px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer}
       .lpm-dd-trigger:disabled{opacity:.5;cursor:default}
@@ -100,7 +99,7 @@ window.__ModuleLoader__.load({
         intervalOff: '关闭定时检查',
         intervalUnit: '分钟',
         hourUnit: '小时',
-        proxy: '走代理',
+        proxy: '代理',
         proxyHint: '开启后检查与更新先走代理；代理连不上时自动回退直连。',
         proxyProtocol: '协议',
         proxyDirect: '直接连接',
@@ -176,7 +175,7 @@ window.__ModuleLoader__.load({
         intervalOff: 'Disable periodic checks',
         intervalUnit: 'min',
         hourUnit: 'h',
-        proxy: 'Use proxy',
+        proxy: 'Proxy',
         proxyHint: 'When on, checks and updates try the proxy first and fall back to a direct connection.',
         proxyProtocol: 'Protocol',
         proxyDirect: 'Direct',
@@ -550,22 +549,14 @@ window.__ModuleLoader__.load({
             lastAutoRun === null ? null : h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' },
                 `${t('autoRun')}：${formatTime(t, lastAutoRun.at)} · ${t('updatedCount').replace('{n}', String(lastAutoRun.updated ?? 0))}`))),
-          h('div', { className: 'lpm-controls inline', style: { borderTop: 'none', paddingTop: 0 } },
+          h('div', { className: 'lpm-controls proxy' },
             h('div', { className: 'lpm-control' },
               h('span', { className: 'lpm-control-label' }, t('proxy')),
-              h(Switch, {
-                checked: prefs.useProxy === true,
-                disabled,
-                label: t('proxy'),
-                onChange: value => void savePrefs({ useProxy: value }),
-              })),
-            h('div', { className: 'lpm-control' },
-              h('span', { className: 'lpm-control-label' }, t('proxyProtocol')),
               menuDropdown({
                 nodeRef: pdRef,
                 open: pdOpen,
                 disabled,
-                width: 104,
+                width: 110,
                 label: prefs.useProxy === true ? (prefs.proxyProtocol ?? 'http') : t('proxyDirect'),
                 value: prefs.useProxy === true ? (prefs.proxyProtocol ?? 'http') : 'direct',
                 options: [
@@ -584,7 +575,7 @@ window.__ModuleLoader__.load({
                 className: 'lpm-input',
                 value: proxyHostDraft,
                 placeholder: t('proxyHostPlaceholder'),
-                disabled,
+                disabled: disabled || prefs.useProxy !== true,
                 onChange: event => setProxyHostDraft(event.target.value),
                 onBlur: () => {
                   if (proxyHostDraft !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: proxyHostDraft })
@@ -602,7 +593,7 @@ window.__ModuleLoader__.load({
                 value: proxyPortDraft,
                 placeholder: '7890',
                 inputMode: 'numeric',
-                disabled,
+                disabled: disabled || prefs.useProxy !== true,
                 onChange: event => setProxyPortDraft(event.target.value.replace(/[^0-9]/g, '')),
                 onBlur: () => {
                   if (proxyPortDraft !== String(prefs.proxyPort ?? '')) void savePrefs({ proxyPort: Number(proxyPortDraft) })
