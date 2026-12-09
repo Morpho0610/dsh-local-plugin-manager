@@ -701,7 +701,8 @@ export function apply(ctx, config) {
         const lines = []
         if (Array.isArray(value?.rows)) {
           for (const row of value.rows.slice(0, 20)) {
-            lines.push(`${row.name} · ${row.status}${row.localVersion !== '' ? ` · v${row.localVersion}` : ''}${row.remoteVersion !== '' && row.remoteVersion !== row.localVersion ? ` → v${row.remoteVersion}` : ''}`)
+            const detail = typeof row.error === 'string' && row.error !== '' ? ` — ${row.error.slice(0, 160)}` : ''
+            lines.push(`${row.name} · ${row.status}${row.localVersion !== '' ? ` · v${row.localVersion}` : ''}${row.remoteVersion !== '' && row.remoteVersion !== row.localVersion ? ` → v${row.remoteVersion}` : ''}${detail}`)
           }
         }
         if (Array.isArray(value?.results)) {
