@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 3
+    const BUILD = 4
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -39,9 +39,12 @@ window.__ModuleLoader__.load({
       .lpm-dd-item:hover{background:var(--dsw-alias-bg-layer-2)}
       .lpm-dd-item.selected{color:var(--dsw-alias-brand-primary);font-weight:600}
       .lpm-dd-check{font-size:12px}
-      .lpm-input{font-family:inherit;width:200px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
+      .lpm-input{font-family:inherit;width:150px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
       .lpm-input:focus{border-color:var(--dsw-alias-brand-primary)}
       .lpm-input:disabled{opacity:.55}
+      .lpm-input.port{width:72px}
+      .lpm-select{font-family:inherit;width:92px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px;font-size:12px;outline:none}
+      .lpm-select:disabled{opacity:.55}
       .lpm-btn{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
       .lpm-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
       .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff;font-weight:600}
@@ -99,7 +102,10 @@ window.__ModuleLoader__.load({
         hourUnit: '小时',
         proxy: '走代理',
         proxyHint: '开启后检查与更新先走代理；代理连不上时自动回退直连。',
-        proxyPlaceholder: 'http://192.168.5.105:7890',
+        proxyProtocol: '协议',
+        proxyHost: '服务器',
+        proxyPort: '端口',
+        proxyHostPlaceholder: '192.168.5.105',
         proxyApplied: '代理已保存',
         proxyFallbackNote: '代理不可用，本次已改走直连',
         viaProxy: '经代理',
@@ -171,7 +177,10 @@ window.__ModuleLoader__.load({
         hourUnit: 'h',
         proxy: 'Use proxy',
         proxyHint: 'When on, checks and updates try the proxy first and fall back to a direct connection.',
-        proxyPlaceholder: 'http://192.168.5.105:7890',
+        proxyProtocol: 'Protocol',
+        proxyHost: 'Server',
+        proxyPort: 'Port',
+        proxyHostPlaceholder: '192.168.5.105',
         proxyApplied: 'Proxy saved',
         proxyFallbackNote: 'The proxy was unreachable; this run used a direct connection',
         viaProxy: 'via proxy',
@@ -325,7 +334,9 @@ window.__ModuleLoader__.load({
       const [confirm, setConfirm] = React.useState(null)
       const [deleteDir, setDeleteDir] = React.useState(false)
       const [ddOpen, setDdOpen] = React.useState(false)
-      const [proxyDraft, setProxyDraft] = React.useState('')
+      const [proxyProtocols, setProxyProtocols] = React.useState(['http', 'https', 'socks5'])
+      const [proxyHostDraft, setProxyHostDraft] = React.useState('')
+      const [proxyPortDraft, setProxyPortDraft] = React.useState('')
       const ddRef = React.useRef(null)
       const autoChecked = React.useRef(false)
       const pollRef = React.useRef(null)
@@ -356,7 +367,9 @@ window.__ModuleLoader__.load({
           const value = await callRpc(ctx, 'describe')
           setRows(Array.isArray(value.rows) ? value.rows : [])
           setPrefs(value.prefs ?? { autoUpdate: false, checkIntervalMinutes: 360 })
-          setProxyDraft(value.prefs?.proxyUrl ?? '')
+          setProxyHostDraft(value.prefs?.proxyHost ?? '')
+          setProxyPortDraft(String(value.prefs?.proxyPort ?? ''))
+          setProxyProtocols(Array.isArray(value.proxyProtocols) ? value.proxyProtocols : ['http', 'https', 'socks5'])
           setIntervals(Array.isArray(value.intervals) ? value.intervals : [360, 720, 1440])
           setLastCheckAt(value.lastCheckAt ?? null)
           setLastAutoRun(value.lastAutoRun ?? null)
@@ -512,22 +525,48 @@ window.__ModuleLoader__.load({
                 onChange: value => void savePrefs({ useProxy: value }),
               })),
             h('div', { className: 'lpm-control' },
+              h('span', { className: 'lpm-control-label' }, t('proxyProtocol')),
+              h('select', {
+                className: 'lpm-select',
+                value: prefs.proxyProtocol ?? 'http',
+                disabled,
+                onChange: event => void savePrefs({ proxyProtocol: event.target.value }),
+              }, proxyProtocols.map(protocol => h('option', { key: protocol, value: protocol }, protocol)))),
+            h('div', { className: 'lpm-control' },
+              h('span', { className: 'lpm-control-label' }, t('proxyHost')),
               h('input', {
                 className: 'lpm-input',
-                value: proxyDraft,
-                placeholder: t('proxyPlaceholder'),
+                value: proxyHostDraft,
+                placeholder: t('proxyHostPlaceholder'),
                 disabled,
-                onChange: event => setProxyDraft(event.target.value),
+                onChange: event => setProxyHostDraft(event.target.value),
                 onBlur: () => {
-                  if (proxyDraft !== (prefs.proxyUrl ?? '')) void savePrefs({ proxyUrl: proxyDraft })
+                  if (proxyHostDraft !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: proxyHostDraft })
                 },
                 onKeyDown: event => {
                   if (event.key !== 'Enter') return
                   event.preventDefault()
-                  if (proxyDraft !== (prefs.proxyUrl ?? '')) void savePrefs({ proxyUrl: proxyDraft })
+                  if (proxyHostDraft !== (prefs.proxyHost ?? '')) void savePrefs({ proxyHost: proxyHostDraft })
                 },
               })),
-            h('span', { className: 'lpm-hint' }, t('proxyHint'))),
+            h('div', { className: 'lpm-control' },
+              h('span', { className: 'lpm-control-label' }, t('proxyPort')),
+              h('input', {
+                className: 'lpm-input port',
+                value: proxyPortDraft,
+                placeholder: '7890',
+                inputMode: 'numeric',
+                disabled,
+                onChange: event => setProxyPortDraft(event.target.value.replace(/[^0-9]/g, '')),
+                onBlur: () => {
+                  if (proxyPortDraft !== String(prefs.proxyPort ?? '')) void savePrefs({ proxyPort: Number(proxyPortDraft) })
+                },
+                onKeyDown: event => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  if (proxyPortDraft !== String(prefs.proxyPort ?? '')) void savePrefs({ proxyPort: Number(proxyPortDraft) })
+                },
+              }))),
           h('p', { className: 'lpm-hint' }, t('autoUpdateHint')),
           h('p', { className: 'lpm-hint' }, t('summary').replace('{total}', String(rows.filter(row => row.installed && row.exists).length)).replace('{updatable}', String(updateCount))),
 

@@ -22,7 +22,7 @@ dsh plugin install /opt/dsh-plugins/dsh-local-plugin-manager
 | 全部更新 | 串行更新所有「有更新」的行 |
 | 自动更新 | 开关；开启后周期检查发现可更新项自动应用（仅快进、跳过本地改动与分叉） |
 | 检查周期 | 6 / 12 / 24 小时（默认 6 小时） |
-| 走代理 | 开关；开启后检查与更新先走代理，代理连不上自动回退直连。地址在面板里可改（默认 `http://192.168.5.105:7890`） |
+| 走代理 | 开关 + 协议（http / https / socks5）+ 服务器 + 端口；开启后检查与更新先走代理，代理连不上自动回退直连 |
 | 安装 | 对「目录已存在但未安装」的行直接安装 |
 | 清理条目 | 仅对「路径缺失」的行出现：把失效依赖从 profile 摘掉 |
 
@@ -53,7 +53,14 @@ action=remove name=dsh-xxx
 面板偏好存于 `<DSH_HOME>/integrations/dsh-local-plugin-manager/settings.json`：
 
 ```json
-{ "autoUpdate": false, "checkIntervalMinutes": 360, "useProxy": false, "proxyUrl": "http://192.168.5.105:7890" }
+{
+  "autoUpdate": false,
+  "checkIntervalMinutes": 360,
+  "useProxy": false,
+  "proxyProtocol": "http",
+  "proxyHost": "192.168.5.105",
+  "proxyPort": 7890
+}
 ```
 
 ## 自测

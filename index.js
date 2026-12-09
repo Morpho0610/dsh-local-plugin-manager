@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, resolve } from 'node:path'
 import { checkRepo, fastForward, inspectRepo, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
 import { buildRows, isUnderRoot, repoDirName } from './lib/discovery.mjs'
-import { INTERVAL_CHOICES, mergePrefs, readPrefs, writePrefs } from './lib/prefs.mjs'
+import { INTERVAL_CHOICES, PROXY_PROTOCOLS, mergePrefs, proxyUrlOf, readPrefs, writePrefs } from './lib/prefs.mjs'
 
 /** RPC method namespace the client sends. */
 const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
@@ -120,7 +120,7 @@ export function apply(ctx, config) {
   /** Proxy URL to use for this call, or '' when the switch is off. */
   function gitProxy() {
     const prefs = readPrefs()
-    return prefs.useProxy === true && typeof prefs.proxyUrl === 'string' ? prefs.proxyUrl : ''
+    return prefs.useProxy === true ? proxyUrlOf(prefs) : ''
   }
 
   /** Whether an error text looks like a transport failure worth retrying without the proxy. */
@@ -523,6 +523,7 @@ export function apply(ctx, config) {
             roots,
             selfName: SELF_NAME,
             intervals: [...INTERVAL_CHOICES],
+            proxyProtocols: [...PROXY_PROTOCOLS],
             lastCheckAt,
             lastAutoRun,
             running: activeOperation,
