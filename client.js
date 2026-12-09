@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 7
+    const BUILD = 8
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -260,10 +260,12 @@ window.__ModuleLoader__.load({
       return '127.0.0.1'
     }
 
-    /** A malformed or out-of-range port becomes 7890. */
+    /** Empty or malformed port means "use 7890": null, shown as the grey placeholder. */
     function normalizePortField(value) {
-      const port = Number.parseInt(String(value ?? '').trim(), 10)
-      return Number.isInteger(port) && port > 0 && port <= 65535 ? port : 7890
+      const text = String(value ?? '').trim()
+      if (text === '') return null
+      const port = Number.parseInt(text, 10)
+      return Number.isInteger(port) && port > 0 && port <= 65535 ? port : null
     }
 
     /** Label for one periodic-check choice, shown in hours. */
@@ -435,7 +437,7 @@ window.__ModuleLoader__.load({
           setRows(Array.isArray(value.rows) ? value.rows : [])
           setPrefs(value.prefs ?? { autoUpdate: false, checkIntervalMinutes: 360 })
           setProxyHostDraft(value.prefs?.proxyHost ?? '')
-          setProxyPortDraft(String(value.prefs?.proxyPort ?? ''))
+          setProxyPortDraft(value.prefs?.proxyPort === null || value.prefs?.proxyPort === undefined ? '' : String(value.prefs.proxyPort))
           setProxyProtocols(Array.isArray(value.proxyProtocols) ? value.proxyProtocols : ['http', 'https', 'socks5'])
           setIntervals(Array.isArray(value.intervals) ? value.intervals : [360, 720, 1440])
           setLastCheckAt(value.lastCheckAt ?? null)
@@ -623,17 +625,17 @@ window.__ModuleLoader__.load({
                 disabled: disabled || prefs.useProxy !== true,
                 onChange: event => setProxyPortDraft(event.target.value.replace(/[^0-9]/g, '')),
                 onBlur: () => {
-                  // A malformed or out-of-range port silently falls back to 7890.
+                  // Empty or malformed clears the field: it then shows the grey 7890 and means 7890.
                   const normalized = normalizePortField(proxyPortDraft)
-                  setProxyPortDraft(String(normalized))
-                  if (normalized !== prefs.proxyPort) void savePrefs({ proxyPort: normalized })
+                  setProxyPortDraft(normalized === null ? '' : String(normalized))
+                  if (normalized !== (prefs.proxyPort ?? null)) void savePrefs({ proxyPort: normalized })
                 },
                 onKeyDown: event => {
                   if (event.key !== 'Enter') return
                   event.preventDefault()
                   const normalized = normalizePortField(proxyPortDraft)
-                  setProxyPortDraft(String(normalized))
-                  if (normalized !== prefs.proxyPort) void savePrefs({ proxyPort: normalized })
+                  setProxyPortDraft(normalized === null ? '' : String(normalized))
+                  if (normalized !== (prefs.proxyPort ?? null)) void savePrefs({ proxyPort: normalized })
                 },
               }))),
           h('p', { className: 'lpm-hint' }, t('autoUpdateHint')),
