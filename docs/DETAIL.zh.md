@@ -9,11 +9,15 @@
 - **更新**：仅对「有更新」且工作树干净的行执行 `git merge --ff-only`；如果 `package.json` 或锁文件变化且该目录有自己的 `node_modules` / `pnpm-lock.yaml`，会在该目录执行 `pnpm install`（失败则回滚到更新前提交）；随后通过插件管理层停用并重新启用该 bundle，无需重启 DSH。管理器更新自身时先返回结果，再延迟重载自己并提示刷新页面。
 - **卸载与清理**：面板不再提供行内卸载，卸载请用 DSH 插件管理（效果相同）。只有依赖指向的目录已不存在时，该行出现「清理条目」，把失效依赖从 profile 摘掉。智能体工具的 `remove` 动作仍保留完整移除能力（含可选的删目录，默认不动目录）。
 - **周期检查与自动更新**：检查周期 6 / 12 / 24 小时（默认 6 小时）；「自动更新」开启时，每次周期检查发现可更新项就自动应用。自动更新只处理可快进的干净仓库，`dirty` / `diverged` / `ahead` / 非 Git 一律跳过。
-- **智能体工具**：`local_plugin_update` 提供 `list` / `check` / `update` / `add` / `install` / `remove`，可在对话里直接让 agent 操作。
+- **智能体工具**：`local_plugin_update` 提供 `list` / `check` / `update` / `install` / `remove`，可在对话里直接让 agent 操作。
 
 ## 入口
 
 设置 → 本地插件管理器。
+
+## 兼容性
+
+`engines.dsh` 声明 `>=0.2.2-rc.5`，已在 DSH `0.3.0-rc.1` 上验证：Host 行挂载为 `active`，设置页在 `settings.section` 注册生效，工具的 `list` / `check` 与 `git fetch` 检查流程均正常。插件只用到公开接口——`ctx.pluginManager`（`listBundles`、`listPlugins`、`setBundleEnabled`、`installBundle`、`removeBundle`）、`ctx.connection.fetch.register`、客户端的 `ctx.connection.rpc.call` 与 `settings.section` 槽位——本次版本没有移除或改名它们。
 
 ## 限制
 

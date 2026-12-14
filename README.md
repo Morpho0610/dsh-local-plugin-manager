@@ -13,6 +13,10 @@ dsh plugin install /opt/dsh-plugins/dsh-local-plugin-manager
 
 安装后在 **设置 → 本地插件管理器** 打开面板。
 
+## 兼容性
+
+适配 `engines.dsh` 声明的 `>=0.2.2-rc.5`；已在 DSH `0.3.0-rc.1` 上验证：Host 行正常挂载（`plugin_manager` 显示 `active`），设置页在 `settings.section` 注册生效，`local_plugin_update` 的 `list` / `check` 与 `git fetch` 检查流程均正常。插件只依赖公开接口（`ctx.pluginManager` 的 `listBundles` / `listPlugins` / `setBundleEnabled` / `installBundle` / `removeBundle`、`ctx.connection.fetch.register`、客户端 `ctx.connection.rpc.call`、`settings.section` 槽位），不触达本次版本移除或改名的表面。
+
 ## 使用
 
 | 操作 | 说明 |
@@ -33,7 +37,7 @@ action=list
 action=check
 action=update name=@local/dsh-siyuan-mcp
 action=update all=true
-action=add repoUrl=https://github.com/Morpho0610/dsh-xxx
+action=install dir=/opt/dsh-plugins/dsh-xxx
 action=remove name=dsh-xxx
 ```
 
