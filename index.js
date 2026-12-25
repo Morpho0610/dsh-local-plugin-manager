@@ -24,7 +24,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rm, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { isAbsolute, dirname, join, resolve } from 'node:path'
-import { checkRepo, fastForward, inspectRepo, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
+import { checkRepo, fastForward, inspectRepo, looksLikeNetworkError, pnpmInstall, readManifest, resetHard } from './lib/git.mjs'
 import { buildRows, isUnderRoot, repoDirName } from './lib/discovery.mjs'
 import { INTERVAL_CHOICES, PROXY_PROTOCOLS, mergePrefs, proxyUrlOf, readPrefs, writePrefs } from './lib/prefs.mjs'
 
@@ -121,12 +121,6 @@ export function apply(ctx, config) {
   function gitProxy() {
     const prefs = readPrefs()
     return prefs.useProxy === true ? proxyUrlOf(prefs) : ''
-  }
-
-  /** Whether an error text looks like a transport failure worth retrying without the proxy. */
-  function looksLikeNetworkError(text) {
-    if (typeof text !== 'string') return false
-    return /(超时|timed out|timeout|TLS|GnuTLS|unable to access|could not resolve|Connection (refused|reset|closed)|Failed to connect|SSL|RPC failed|early EOF|non-properly terminated)/i.test(text)
   }
 
   /**
@@ -410,9 +404,10 @@ export function apply(ctx, config) {
    * Update the named rows, or every row currently marked `update-available`.
    * @param {string[]|null} names - package names; null means every available update.
    * @param {object} operation - operation record.
+   * @param {number} [deadline] - epoch ms after which no further row starts.
    * @returns {Promise<object[]>} per-row results.
    */
-  async function runUpdate(names, operation) {
+  async function runUpdate(names, operation, deadline) {
     let rows = await currentRows()
     // A named update re-checks first so a stale cache cannot turn a click into a no-op.
     if (names !== null) {
@@ -427,6 +422,7 @@ export function apply(ctx, config) {
     operation.progress.total = targets.length
     const results = []
     for (const row of targets) {
+      if (deadline !== undefined && Date.now() > deadline) break
       operation.progress.current = rowKey(row)
       const result = await updateOne(row)
       results.push(result)
@@ -676,8 +672,10 @@ export function apply(ctx, config) {
   /* ---------------------------------------------------------------- tool ---- */
 
   const TOOL_ACTIONS = ['list', 'check', 'update', 'install', 'remove']
-  /** Tool calls wait for git plus a possible pnpm install, so the bound grows with the configured timeouts. */
-  const toolTimeoutMs = Math.max(180000, options.gitTimeoutMs * 4 + options.installTimeoutMs)
+  /** Rows one tool call budgets for; update all stops early with partial results past this. */
+  const TOOL_BUDGET_ROWS = 8
+  /** Tool calls wait for the check pass plus a git + pnpm install per updated row. */
+  const toolTimeoutMs = Math.max(180000, options.gitTimeoutMs * 4 + (options.gitTimeoutMs + options.installTimeoutMs) * TOOL_BUDGET_ROWS)
 
   ctx.tools?.register(defineTool({
     name: 'local_plugin_update',
@@ -715,6 +713,7 @@ export function apply(ctx, config) {
           }
         }
         if (value?.ok === false) lines.push(`失败：${value.error ?? '未知错误'}`)
+        if (typeof value?.note === 'string' && value.note !== '') lines.push(value.note)
         if (lines.length === 0) lines.push(JSON.stringify(value))
         return [{ type: 'text', text: lines.join('\n') }]
       },
@@ -734,9 +733,17 @@ export function apply(ctx, config) {
       if (action === 'update') {
         const names = typeof args.name === 'string' && args.name !== '' ? [args.name] : null
         const operation = { progress: { total: 0, done: 0, current: '' }, results: [], rows: [] }
+        // Leave slack below the framework timeout so the call returns partial results instead of being aborted.
+        const deadline = Date.now() + toolTimeoutMs - 15000
         await runCheck(names, null)
-        const results = await runUpdate(args?.all === true ? null : names, operation)
-        return { action, ok: true, results }
+        const results = await runUpdate(args?.all === true ? null : names, operation, deadline)
+        const remaining = operation.progress.total - results.length
+        return {
+          action,
+          ok: true,
+          results,
+          ...(remaining > 0 ? { stoppedEarly: true, note: `已到时间预算，剩余 ${remaining} 个未处理；请再次运行 update` } : {}),
+        }
       }
       if (action === 'install') {
         const target = assertManagedDir(typeof args?.dir === 'string' ? args.dir : '')

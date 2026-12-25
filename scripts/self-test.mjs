@@ -47,7 +47,7 @@ try {
   commitAll(work, 'init')
   git(work, ['push', '--quiet', 'origin', 'HEAD:refs/heads/main'])
 
-  const { checkRepo, fastForward, readManifest } = await import('../lib/git.mjs')
+  const { checkRepo, fastForward, readManifest, looksLikeNetworkError, lockfileAutoInstallPeers, summarizeInstallError } = await import('../lib/git.mjs')
   const { buildRows, repoDirName, isUnderRoot } = await import('../lib/discovery.mjs')
   const { readPrefs, mergePrefs, writePrefs, DEFAULT_PREFS } = await import('../lib/prefs.mjs')
 
@@ -129,6 +129,28 @@ try {
   let rejected = false
   try { mergePrefs({ checkIntervalMinutes: 60 }) } catch { rejected = true }
   check('非法周期被拒绝', rejected)
+
+  // Lockfile setting parsing (LF/CRLF) and pnpm error summarising.
+  const lockDir = join(root, 'lockfile-test')
+  mkdirSync(lockDir, { recursive: true })
+  writeFileSync(join(lockDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n\nsettings:\n  autoInstallPeers: false\n")
+  check('lockfile 读取 autoInstallPeers', (await lockfileAutoInstallPeers(lockDir)) === false)
+  writeFileSync(join(lockDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\r\n\r\nsettings:\r\n  autoInstallPeers: false\r\n")
+  check('lockfile CRLF 仍可读取', (await lockfileAutoInstallPeers(lockDir)) === false)
+  writeFileSync(join(lockDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n\nsettings:\n  autoInstallPeers: true\n")
+  check('lockfile autoInstallPeers=true', (await lockfileAutoInstallPeers(lockDir)) === true)
+  writeFileSync(join(lockDir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n")
+  check('lockfile 无该设置返回 null', (await lockfileAutoInstallPeers(lockDir)) === null)
+  rmSync(join(lockDir, 'pnpm-lock.yaml'))
+  check('缺少 lockfile 返回 null', (await lockfileAutoInstallPeers(lockDir)) === null)
+
+  const summary = summarizeInstallError('Error: ERR_PNPM_LOCKFILE_CONFIG_MISMATCH\n\n  × installing dependencies\n  ╰─▶ Cannot proceed with the frozen installation\n  help: Update your lockfile')
+  check('安装错误摘要取 ERR 行', /^ERR_PNPM_LOCKFILE_CONFIG_MISMATCH — Cannot proceed/.test(summary), summary)
+  check('空安装输出有默认摘要', summarizeInstallError('') === '未知错误')
+  check('网络错误识别 ECONNREFUSED', looksLikeNetworkError('connect ECONNREFUSED 127.0.0.1:7890') === true)
+  check('网络错误识别 fetch failed', looksLikeNetworkError('ERR_PNPM_META_FETCH_FAIL — fetch failed') === true)
+  check('网络错误识别 ETIMEDOUT', looksLikeNetworkError('ERR_PNPM_FETCH ETIMEDOUT') === true)
+  check('配置错误不触发代理回退', looksLikeNetworkError('ERR_PNPM_LOCKFILE_CONFIG_MISMATCH — Cannot proceed with the frozen installation') === false)
   if (previousHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = previousHome
 } finally {
