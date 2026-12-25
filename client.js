@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'dshLocalPluginManager'
     const RPC_ENDPOINT = 'dsh-local-plugin-manager/rpc'
     /** Bumped whenever the page needs a fresh browser bundle; visible in the footer. */
-    const BUILD = 8
+    const BUILD = 9
     try { console.info('[local-plugin-manager] client bundle loaded, build', BUILD) } catch {}
 
     const CSS = `
@@ -46,14 +46,14 @@ window.__ModuleLoader__.load({
       .lpm-input.port{width:64px}
       .lpm-btn{font-family:inherit;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
       .lpm-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary)}
-      .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff;font-weight:600}
+      .lpm-btn.primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-weight:600}
       .lpm-btn.danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
       .lpm-btn.small{padding:3px 9px;font-size:12px;border-radius:7px}
       .lpm-btn:disabled{opacity:.5;cursor:default}
       .lpm-switch{position:relative;width:38px;height:22px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);cursor:pointer;padding:0;flex:none}
       .lpm-switch.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
-      .lpm-switch-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .12s ease;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-      .lpm-switch.on .lpm-switch-knob{left:18px}
+      .lpm-switch-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-secondary);transition:left .12s ease;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+      .lpm-switch.on .lpm-switch-knob{left:18px;background:var(--dsw-alias-label-primary-foreground)}
       .lpm-rows{display:flex;flex-direction:column;gap:8px}
       .lpm-row{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
       .lpm-row-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
