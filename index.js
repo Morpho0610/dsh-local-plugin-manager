@@ -357,7 +357,7 @@ export function apply(ctx, config) {
     const manifestChanged = fast.changedFiles.includes('package.json') || fast.changedFiles.includes('pnpm-lock.yaml')
     let installNote = ''
     if (manifestChanged && options.runPnpmInstall && await hasOwnDependencyTree(row.dir)) {
-      const install = await pnpmInstall(row.dir, options.installTimeoutMs, gitProxy())
+      const { result: install, fallback: installFallback } = await withProxyFallback(proxy => pnpmInstall(row.dir, options.installTimeoutMs, proxy))
       if (!install.ok) {
         let rolledBack = false
         if (options.autoRollback && fast.fromSha !== '') rolledBack = await resetHard(row.dir, fast.fromSha, options.gitTimeoutMs)
@@ -368,12 +368,12 @@ export function apply(ctx, config) {
           ok: false,
           fromVersion,
           toVersion,
-          error: `依赖安装失败${rolledBack ? '（已回滚）' : ''}：${install.output.split('\n').slice(-1)[0] ?? '未知错误'}`,
+          error: `依赖安装失败${rolledBack ? '（已回滚）' : ''}：${install.error ?? install.output.split('\n').slice(-1)[0] ?? '未知错误'}`,
           reloaded: false,
-          note: rolledBack ? '已回滚到更新前提交' : '',
+          note: [rolledBack ? '已回滚到更新前提交' : '', installFallback ? '代理不可用，已改走直连' : ''].filter(Boolean).join('；'),
         }
       }
-      installNote = '依赖已安装'
+      installNote = installFallback ? '依赖已安装（代理不可用，已改走直连）' : '依赖已安装'
     }
     const updatedRow = {
       ...row,
@@ -676,11 +676,13 @@ export function apply(ctx, config) {
   /* ---------------------------------------------------------------- tool ---- */
 
   const TOOL_ACTIONS = ['list', 'check', 'update', 'install', 'remove']
+  /** Tool calls wait for git plus a possible pnpm install, so the bound grows with the configured timeouts. */
+  const toolTimeoutMs = Math.max(180000, options.gitTimeoutMs * 4 + options.installTimeoutMs)
 
   ctx.tools?.register(defineTool({
     name: 'local_plugin_update',
     description: '管理 /opt 下的本地 DSH 插件：列出、检查更新、更新（git 快进并重载）、安装扫描到的已有目录、从 profile 移除（可选删除目录）。',
-    timeoutMs: 180000,
+    timeoutMs: toolTimeoutMs,
     parameters: {
       action: { type: 'string', required: true, description: `动作：${TOOL_ACTIONS.join(' / ')}` },
       name: { type: 'string', description: '插件包名或目录名；update 时省略并置 all=true 表示全部可更新项' },
